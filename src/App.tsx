@@ -31,9 +31,9 @@ function App() {
         </button>
       </section>
 
-      {/* <div className="ticks"></div> */}
+      <div className="ticks"></div> */}
 
-      {/* <section id="next-steps">
+      <section id="next-steps">
         <div id="docs">
           <svg className="icon" role="presentation" aria-hidden="true">
             <use href="icons.svg#documentation-icon"></use>
@@ -114,8 +114,8 @@ function App() {
         </div>
       </section>
 
-      <div className="ticks"></div> */}
-      {/* <section id="spacer"></section> */}
+      <div className="ticks"></div>
+      <section id="spacer"></section>
     </>
   )
 }
