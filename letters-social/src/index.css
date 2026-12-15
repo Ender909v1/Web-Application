@@ -237,3 +237,33 @@ button.like-btn--liked:hover {
     padding: 16px;
   }
 }
+
+.back-home-fab {
+  position: fixed;
+  left: 20px;
+  bottom: 20px;
+  z-index: 9999;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: #0d1117;
+  color: #ffffff;
+  border: 1.5px solid #30363d;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  box-shadow: 0 6px 20px rgba(13, 17, 23, 0.35);
+  transition: transform 0.18s ease, background 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.back-home-fab:hover {
+  background: #2563eb;
+  border-color: #2563eb;
+  transform: translateY(-2px) scale(1.06);
+  box-shadow: 0 10px 24px rgba(37, 99, 235, 0.4);
+}
+
+.back-home-fab:active {
+  transform: scale(0.95);
+}
