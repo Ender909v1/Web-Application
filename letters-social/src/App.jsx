@@ -5,14 +5,18 @@ import Footer from "./components/Footer";
 import { initialPosts } from "./data/posts";
 
 function App() {
-  const [posts, setPosts] = useState(initialPosts);
+  const [posts, setPosts] = useState(() =>
+    initialPosts.map((post) => ({ ...post, liked: false }))
+  );
   const [showFeed, setShowFeed] = useState(true);
   console.log("Render App");
 
   function handleLike(id) {
     setPosts((prev) =>
       prev.map((post) =>
-        post.id === id ? { ...post, likes: post.likes + 1 } : post
+        post.id === id && !post.liked
+          ? { ...post, likes: post.likes + 1, liked: true }
+          : post
       )
     );
   }
