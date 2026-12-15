@@ -53,6 +53,12 @@ function App() {
                 Learn more
               </a>
             </li>
+            <li>
+              <a href="/Web-Application/letters-social/">
+                <img className="button-icon" src={reactLogo} alt="" />
+                Letters Social Mini
+              </a>
+            </li>
           </ul>
         </div>
         <div id="social">
