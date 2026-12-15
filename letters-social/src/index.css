@@ -197,22 +197,25 @@ button.like-btn {
   transition: all 0.16s ease;
 }
 
-button.like-btn:hover:not(:disabled) {
+button.like-btn:hover {
   background: #eff6ff;
   box-shadow: 0 3px 10px rgba(37, 99, 235, 0.16);
 }
 
-button.like-btn:active:not(:disabled) {
+button.like-btn:active {
   transform: scale(0.96);
 }
 
-button.like-btn--liked,
-button.like-btn:disabled {
+button.like-btn--liked {
   background: #2563eb;
   color: #ffffff;
   border-color: #2563eb;
-  cursor: default;
   box-shadow: 0 4px 12px rgba(37, 99, 235, 0.28);
+}
+
+button.like-btn--liked:hover {
+  background: #1d4ed8;
+  border-color: #1d4ed8;
 }
 
 .footer {

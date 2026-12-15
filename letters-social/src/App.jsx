@@ -14,8 +14,12 @@ function App() {
   function handleLike(id) {
     setPosts((prev) =>
       prev.map((post) =>
-        post.id === id && !post.liked
-          ? { ...post, likes: post.likes + 1, liked: true }
+        post.id === id
+          ? {
+              ...post,
+              likes: post.liked ? post.likes - 1 : post.likes + 1,
+              liked: !post.liked,
+            }
           : post
       )
     );

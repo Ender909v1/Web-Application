@@ -63,7 +63,7 @@ function PostCard({ post, onLike }) {
         <button
           className={`like-btn ${post.liked ? "like-btn--liked" : ""}`}
           onClick={() => onLike(post.id)}
-          disabled={post.liked}
+          aria-pressed={post.liked}
         >
           <ThumbUpIcon filled={post.liked} />
           {post.liked ? "Đã thích" : "Thích"}
