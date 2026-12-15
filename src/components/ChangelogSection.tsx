@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { REPO_NAME, GITHUB_USERNAME } from '../data/fallbackData';
 import type { RepoCommit } from '../data/fallbackData';
 
@@ -8,19 +8,23 @@ interface ChangelogSectionProps {
 
 const ITEMS_PER_PAGE = 5;
 
+const COMMIT_DATE_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  day: 'numeric',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+
 function formatCommitDate(isoDate: string): string {
   const date = new Date(isoDate);
   if (Number.isNaN(date.getTime())) return isoDate;
-  return new Intl.DateTimeFormat('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(date);
+  return COMMIT_DATE_FORMATTER.format(date);
 }
 
-export function ChangelogSection({ commits }: ChangelogSectionProps) {
+export const ChangelogSection = memo(function ChangelogSection({
+  commits,
+}: ChangelogSectionProps) {
   const totalPages = Math.max(1, Math.ceil(commits.length / ITEMS_PER_PAGE));
   const [currentPage, setCurrentPage] = useState(1);
   const [pageInput, setPageInput] = useState('1');
@@ -183,4 +187,4 @@ export function ChangelogSection({ commits }: ChangelogSectionProps) {
       </div>
     </section>
   );
-}
+});

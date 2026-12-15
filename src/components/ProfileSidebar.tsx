@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import type { GitHubProfile } from '../data/fallbackData';
 
 interface ProfileSidebarProps {
@@ -6,7 +7,16 @@ interface ProfileSidebarProps {
   onClose: () => void;
 }
 
-export function ProfileSidebar({ profile, isOpen, onClose }: ProfileSidebarProps) {
+function getSizedAvatar(url: string): string {
+  if (!url.includes('avatars.githubusercontent.com')) return url;
+  return url.includes('?') ? `${url}&s=256` : `${url}?s=256`;
+}
+
+export const ProfileSidebar = memo(function ProfileSidebar({
+  profile,
+  isOpen,
+  onClose,
+}: ProfileSidebarProps) {
   const discordDisplay = profile.discordUrl.replace(/^https?:\/\//, '');
 
   return (
@@ -34,8 +44,12 @@ export function ProfileSidebar({ profile, isOpen, onClose }: ProfileSidebarProps
 
           <div className="avatar-wrapper">
             <img
-              src={profile.avatar_url}
+              src={getSizedAvatar(profile.avatar_url)}
               alt={`${profile.login} avatar`}
+              width={188}
+              height={188}
+              decoding="async"
+              fetchPriority="high"
               className="profile-avatar"
             />
             <span className="status-badge" title="Active on GitHub">
@@ -122,4 +136,4 @@ export function ProfileSidebar({ profile, isOpen, onClose }: ProfileSidebarProps
       </aside>
     </>
   );
-}
+});

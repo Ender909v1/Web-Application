@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { PROJECT_APPS } from '../data/fallbackData';
 
 const LINKS_PER_PAGE = 4;
 
-export function ProjectLinksSection() {
+export const ProjectLinksSection = memo(function ProjectLinksSection() {
   const totalPages = Math.max(1, Math.ceil(PROJECT_APPS.length / LINKS_PER_PAGE));
   const [currentPage, setCurrentPage] = useState(1);
   const [pageInput, setPageInput] = useState('1');
@@ -98,4 +98,4 @@ export function ProjectLinksSection() {
       </div>
     </section>
   );
-}
+});
