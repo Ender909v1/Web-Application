@@ -4,12 +4,10 @@ import {
   FALLBACK_PROFILE,
   GITHUB_USERNAME,
   REPO_NAME,
-  generateFallbackContributions,
 } from './data/fallbackData';
-import type { ContributionDay, GitHubProfile, RepoCommit } from './data/fallbackData';
+import type { GitHubProfile, RepoCommit } from './data/fallbackData';
 import { LoadingScreen } from './components/LoadingScreen';
 import { ProfileSidebar } from './components/ProfileSidebar';
-import { ContributionGraph } from './components/ContributionGraph';
 import { ProjectLinksSection } from './components/ProjectLinksSection';
 import { ChangelogSection } from './components/ChangelogSection';
 import './App.css';
@@ -34,22 +32,13 @@ interface SocialAccountApiItem {
   url: string;
 }
 
-interface ContributionsApiResponse {
-  total?: {
-    lastYear?: number;
-  };
-  contributions?: ContributionDay[];
-}
-
 interface CachedDashboardData {
   timestamp: number;
   profile: GitHubProfile;
-  contributions: ContributionDay[];
-  totalContributions: number;
   commits: RepoCommit[];
 }
 
-const CACHE_KEY = `gh_dashboard_cache_v1_${GITHUB_USERNAME}_${REPO_NAME}`;
+const CACHE_KEY = `gh_dashboard_cache_v2_${GITHUB_USERNAME}_${REPO_NAME}`;
 const CACHE_TTL_MS = 5 * 60 * 1000;
 
 function readCache(): CachedDashboardData | null {
@@ -60,7 +49,6 @@ function readCache(): CachedDashboardData | null {
     if (
       !parsed ||
       typeof parsed.timestamp !== 'number' ||
-      !Array.isArray(parsed.contributions) ||
       !Array.isArray(parsed.commits)
     ) {
       return null;
@@ -83,12 +71,6 @@ function App() {
   const [initialCache] = useState<CachedDashboardData | null>(() => readCache());
   const [profile, setProfile] = useState<GitHubProfile>(
     () => initialCache?.profile ?? FALLBACK_PROFILE
-  );
-  const [contributions, setContributions] = useState<ContributionDay[]>(
-    () => initialCache?.contributions ?? generateFallbackContributions()
-  );
-  const [totalContributions, setTotalContributions] = useState<number>(
-    () => initialCache?.totalContributions ?? 206
   );
   const [commits, setCommits] = useState<RepoCommit[]>(
     () => initialCache?.commits ?? FALLBACK_COMMITS
@@ -116,15 +98,12 @@ function App() {
 
     async function loadData() {
       let nextProfile = initialCache?.profile ?? FALLBACK_PROFILE;
-      let nextContributions = initialCache?.contributions ?? generateFallbackContributions();
-      let nextTotal = initialCache?.totalContributions ?? 206;
       let nextCommits = initialCache?.commits ?? FALLBACK_COMMITS;
 
       try {
-        const [userRes, socialRes, contribRes, commitsRes] = await Promise.allSettled([
+        const [userRes, socialRes, commitsRes] = await Promise.allSettled([
           fetch(`https://api.github.com/users/${GITHUB_USERNAME}`),
           fetch(`https://api.github.com/users/${GITHUB_USERNAME}/social_accounts`),
-          fetch(`https://github-contributions-api.jogruber.de/v4/${GITHUB_USERNAME}?y=last`),
           fetch(`https://api.github.com/repos/${GITHUB_USERNAME}/${REPO_NAME}/commits?per_page=100`),
         ]);
 
@@ -158,18 +137,6 @@ function App() {
           setProfile(nextProfile);
         }
 
-        if (contribRes.status === 'fulfilled' && contribRes.value.ok) {
-          const contribData = (await contribRes.value.json()) as ContributionsApiResponse;
-          if (Array.isArray(contribData.contributions) && contribData.contributions.length > 0) {
-            nextContributions = contribData.contributions;
-            setContributions(nextContributions);
-          }
-          if (typeof contribData.total?.lastYear === 'number') {
-            nextTotal = contribData.total.lastYear;
-            setTotalContributions(nextTotal);
-          }
-        }
-
         if (commitsRes.status === 'fulfilled' && commitsRes.value.ok) {
           const rawCommits = (await commitsRes.value.json()) as GitHubCommitApiItem[];
           if (Array.isArray(rawCommits) && rawCommits.length > 0) {
@@ -188,8 +155,6 @@ function App() {
         writeCache({
           timestamp: Date.now(),
           profile: nextProfile,
-          contributions: nextContributions,
-          totalContributions: nextTotal,
           commits: nextCommits,
         });
       } catch {
@@ -244,12 +209,6 @@ function App() {
                 <span>{sidebarOpen ? 'Hide Profile' : 'Show Profile'}</span>
               </button>
             </div>
-
-            <ContributionGraph
-              contributions={contributions}
-              totalLastYear={totalContributions}
-              username={profile.login}
-            />
 
             <ProjectLinksSection />
 

@@ -24,7 +24,7 @@ export function LoadingScreen({ isExiting }: LoadingScreenProps) {
           </svg>
         </div>
         <h2 className="loading-title">Ender909v1 / Web-Application</h2>
-        <p className="loading-subtitle">Syncing GitHub profile, contributions &amp; commits...</p>
+        <p className="loading-subtitle">Syncing GitHub profile &amp; commits...</p>
         <div className="loading-bar">
           <div className="loading-bar-fill" />
         </div>
