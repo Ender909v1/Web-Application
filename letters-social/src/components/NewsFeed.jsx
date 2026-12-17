@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import PostCard from "./PostCard";
 
-function NewsFeed({ posts, onLike }) {
+function NewsFeed({ posts, onLike, onAddComment }) {
   console.log("Render NewsFeed");
   useEffect(() => {
     console.log("NewsFeed: effect setup");
@@ -11,7 +11,12 @@ function NewsFeed({ posts, onLike }) {
     <section className="feed">
       <h2>Bảng tin ({posts.length} bài viết)</h2>
       {posts.map((post) => (
-        <PostCard key={post.id} post={post} onLike={onLike} />
+        <PostCard
+          key={post.id}
+          post={post}
+          onLike={onLike}
+          onAddComment={onAddComment}
+        />
       ))}
     </section>
   );

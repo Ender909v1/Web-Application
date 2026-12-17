@@ -1,3 +1,5 @@
+import { useState } from "react";
+
 const AVATAR_COLORS = [
   "#2563eb",
   "#7c3aed",
@@ -35,9 +37,36 @@ function ThumbUpIcon({ filled }) {
   );
 }
 
-function PostCard({ post, onLike }) {
+function CommentIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="16"
+      height="16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+    </svg>
+  );
+}
+
+function PostCard({ post, onLike, onAddComment }) {
   console.log("Render PostCard:", post.id);
+  const [showComments, setShowComments] = useState(false);
+  const [commentText, setCommentText] = useState("");
   const avatarBg = AVATAR_COLORS[(post.id - 1) % AVATAR_COLORS.length];
+
+  function handleSubmit(e) {
+    e.preventDefault();
+    if (!commentText.trim()) return;
+    onAddComment(post.id, commentText);
+    setCommentText("");
+  }
 
   return (
     <article className="post-card">
@@ -52,23 +81,87 @@ function PostCard({ post, onLike }) {
           </div>
         </div>
       </div>
+
       <p className="post-content">{post.content}</p>
+
       <div className="post-actions">
-        <span className="like-count">
-          <span className="thumb-dot" aria-hidden="true">
-            <ThumbUpIcon filled={post.liked} />
+        <div className="post-stats">
+          <span className="like-count">
+            <span className="thumb-dot" aria-hidden="true">
+              <ThumbUpIcon filled={post.liked} />
+            </span>
+            {post.likes} lượt thích
           </span>
-          {post.likes} lượt thích
-        </span>
-        <button
-          className={`like-btn ${post.liked ? "like-btn--liked" : ""}`}
-          onClick={() => onLike(post.id)}
-          aria-pressed={post.liked}
-        >
-          <ThumbUpIcon filled={post.liked} />
-          {post.liked ? "Đã thích" : "Thích"}
-        </button>
+          <span className="stat-dot" aria-hidden="true">·</span>
+          <span className="comment-count">{post.comments.length} bình luận</span>
+        </div>
+
+        <div className="action-buttons">
+          <button
+            type="button"
+            className={`comment-toggle-btn ${showComments ? "comment-toggle-btn--active" : ""}`}
+            onClick={() => setShowComments((prev) => !prev)}
+            aria-expanded={showComments}
+          >
+            <CommentIcon />
+            Bình luận
+          </button>
+          <button
+            type="button"
+            className={`like-btn ${post.liked ? "like-btn--liked" : ""}`}
+            onClick={() => onLike(post.id)}
+            aria-pressed={post.liked}
+          >
+            <ThumbUpIcon filled={post.liked} />
+            {post.liked ? "Đã thích" : "Thích"}
+          </button>
+        </div>
       </div>
+
+      {showComments && (
+        <div className="comments-section">
+          {post.comments.length === 0 ? (
+            <p className="comments-empty">
+              Chưa có bình luận nào. Hãy bình luận với tư cách <strong>Guest</strong>!
+            </p>
+          ) : (
+            <ul className="comments-list">
+              {post.comments.map((c) => (
+                <li key={c.id} className="comment-item">
+                  <div className="comment-avatar" aria-hidden="true">G</div>
+                  <div className="comment-bubble">
+                    <div className="comment-header">
+                      <span className="comment-author">{c.author}</span>
+                      <span className="guest-badge">Guest</span>
+                      <span className="comment-time">{c.time}</span>
+                    </div>
+                    <p className="comment-text">{c.text}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <form className="comment-form" onSubmit={handleSubmit}>
+            <div className="comment-avatar" aria-hidden="true">G</div>
+            <input
+              type="text"
+              className="comment-input"
+              placeholder="Viết bình luận với tư cách Guest..."
+              value={commentText}
+              onChange={(e) => setCommentText(e.target.value)}
+              aria-label="Viết bình luận"
+            />
+            <button
+              type="submit"
+              className="comment-submit-btn"
+              disabled={!commentText.trim()}
+            >
+              Gửi
+            </button>
+          </form>
+        </div>
+      )}
     </article>
   );
 }
