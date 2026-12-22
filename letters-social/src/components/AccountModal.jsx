@@ -86,7 +86,7 @@ function AccountModal({
           {isSupabaseConfigured ? "Supabase Connected" : "Local Demo Mode"} · {currentUser.email}
         </div>
 
-        <form className="modal-form" onSubmit={handleSave}>
+        <form className="modal-form" onSubmit={handleSave} autoComplete="off">
           <div className="avatar-editor">
             {avatarUrl ? (
               <img src={avatarUrl} alt="Avatar preview" className="avatar-preview-circle avatar-preview-img" />
@@ -139,6 +139,8 @@ function AccountModal({
             <span>Tên hiển thị</span>
             <input
               type="text"
+              name="displayName"
+              autoComplete="nickname"
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
             />
@@ -148,6 +150,8 @@ function AccountModal({
             <span>Giới thiệu</span>
             <input
               type="text"
+              name="bio"
+              autoComplete="off"
               placeholder="VD: Sinh viên CD25CT5"
               value={bio}
               onChange={(e) => setBio(e.target.value)}

@@ -95,6 +95,8 @@ function AuthModal({
               <span>Tên hiển thị</span>
               <input
                 type="text"
+                name="displayName"
+                autoComplete="name"
                 placeholder="VD: Lê Công Minh"
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
@@ -106,6 +108,8 @@ function AuthModal({
             <span>Email</span>
             <input
               type="email"
+              name="email"
+              autoComplete="email"
               placeholder="name@example.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -116,6 +120,8 @@ function AuthModal({
             <span>Mật khẩu</span>
             <input
               type="password"
+              name="password"
+              autoComplete={mode === "login" ? "current-password" : "new-password"}
               placeholder="Ít nhất 6 ký tự"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
