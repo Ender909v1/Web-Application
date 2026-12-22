@@ -1078,3 +1078,219 @@ button.comment-toggle-btn--active {
   font-size: 0.74rem;
   color: #64748b;
 }
+
+/* Buổi 7: Filter bar, Empty state, Topic badge, Read more, Footer feedback */
+.filter-bar {
+  margin-top: 14px;
+  padding: 12px 16px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.filter-controls {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.filter-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: #334155;
+}
+
+.filter-select,
+.topic-select {
+  padding: 7px 11px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #0f172a;
+  font-family: inherit;
+  font-size: 0.86rem;
+  cursor: pointer;
+}
+
+.filter-select:focus,
+.topic-select:focus {
+  outline: none;
+  border-color: #2563eb;
+  background: #ffffff;
+}
+
+.filter-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: #334155;
+  cursor: pointer;
+}
+
+.filter-checkbox input {
+  width: 16px;
+  height: 16px;
+  accent-color: #2563eb;
+  cursor: pointer;
+}
+
+.filter-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.filter-count {
+  font-size: 0.84rem;
+  color: #64748b;
+}
+
+.filter-count strong {
+  color: #0f172a;
+}
+
+.clear-filter-btn {
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid #fecaca;
+  background: #fef2f2;
+  color: #dc2626;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.clear-filter-btn:hover {
+  background: #fee2e2;
+}
+
+.empty-feed {
+  margin: 18px 0;
+  padding: 24px 20px;
+  border-radius: 12px;
+  background: #eef7ff;
+  border: 1px solid #bfdbfe;
+  color: #15527b;
+  text-align: center;
+  font-weight: 600;
+}
+
+.topic-badge {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #1d4ed8;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 999px;
+  padding: 3px 10px;
+  white-space: nowrap;
+}
+
+.post-content-wrap {
+  margin: 14px 0 16px;
+}
+
+.post-content-wrap .post-content {
+  margin: 0;
+}
+
+.read-more-btn {
+  margin-top: 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #2563eb;
+  font-family: inherit;
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.read-more-btn:hover {
+  text-decoration: underline;
+}
+
+.footer-inner {
+  max-width: 680px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.footer-feedback-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: left;
+}
+
+.footer-feedback-label {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #334155;
+}
+
+.footer-feedback-row {
+  display: flex;
+  gap: 8px;
+}
+
+.footer-feedback-input {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 12px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #0f172a;
+  font-family: inherit;
+  font-size: 0.88rem;
+}
+
+.footer-feedback-input:focus {
+  outline: none;
+  border-color: #2563eb;
+  background: #ffffff;
+}
+
+.footer-feedback-btn {
+  padding: 9px 16px;
+  border-radius: 8px;
+  border: 0;
+  background: #2563eb;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.footer-feedback-btn:hover:not(:disabled) {
+  background: #1d4ed8;
+}
+
+.footer-feedback-btn:disabled {
+  background: #94a3b8;
+  cursor: not-allowed;
+}
+
+.footer-copy {
+  margin: 0;
+  font-size: 0.84rem;
+  color: #64748b;
+}

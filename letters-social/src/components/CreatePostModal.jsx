@@ -1,7 +1,9 @@
 import { useState } from "react";
+import { TOPICS } from "../data/posts";
 
 function CreatePostModal({ currentUser, onCreatePost, onClose }) {
   const [content, setContent] = useState("");
+  const [topic, setTopic] = useState(TOPICS[0]);
   const [imageFile, setImageFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState("");
   const [error, setError] = useState("");
@@ -47,6 +49,7 @@ function CreatePostModal({ currentUser, onCreatePost, onClose }) {
     try {
       await onCreatePost({
         content: trimmed,
+        topic,
         imageFile,
         imageDataUrl: null,
       });
@@ -73,6 +76,21 @@ function CreatePostModal({ currentUser, onCreatePost, onClose }) {
         </p>
 
         <form className="modal-form" onSubmit={handleSubmit}>
+          <label className="field">
+            <span>Chủ đề</span>
+            <select
+              className="topic-select"
+              value={topic}
+              onChange={(e) => setTopic(e.target.value)}
+            >
+              {TOPICS.map((t) => (
+                <option key={t} value={t}>
+                  {t}
+                </option>
+              ))}
+            </select>
+          </label>
+
           <label className="field">
             <span>Nội dung bài viết</span>
             <textarea

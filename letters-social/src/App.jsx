@@ -5,7 +5,7 @@ import Footer from "./components/Footer";
 import AuthModal from "./components/AuthModal";
 import AccountModal from "./components/AccountModal";
 import CreatePostModal from "./components/CreatePostModal";
-import { initialPosts } from "./data/posts";
+import { initialPosts, TOPICS } from "./data/posts";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
 
 const STORAGE_SAVED_EMAILS_KEY = "letters_social_saved_profiles_v1";
@@ -66,12 +66,20 @@ function App() {
   const [currentUser, setCurrentUser] = useState(null);
   const [posts, setPosts] = useState(() => makeFallbackPosts());
   const [showFeed, setShowFeed] = useState(true);
+  const [selectedTopic, setSelectedTopic] = useState("Tất cả");
+  const [likedOnly, setLikedOnly] = useState(false);
   const [openModal, setOpenModal] = useState(null); // "auth" | "account" | "create" | null
   const [authNotice, setAuthNotice] = useState("");
   const [authInitialEmail, setAuthInitialEmail] = useState("");
   const [pendingCreatePost, setPendingCreatePost] = useState(false);
 
   const likerKey = currentUser ? `user:${currentUser.id}` : null;
+  const filteredPosts = posts.filter(
+    (post) =>
+      (selectedTopic === "Tất cả" || post.topic === selectedTopic) &&
+      (!likedOnly || post.liked)
+  );
+  const hasActiveFilter = selectedTopic !== "Tất cả" || likedOnly;
 
   console.log("Render App");
 
@@ -95,6 +103,10 @@ function App() {
   }
 
   function handleOpenCreatePost() {
+    if (openModal === "create") {
+      setOpenModal(null);
+      return;
+    }
     if (currentUser) {
       setOpenModal("create");
     } else {
@@ -178,6 +190,7 @@ function App() {
           dbId: row.id,
           userId: row.user_id || null,
           author: row.author,
+          topic: row.topic || "Chia sẻ",
           avatarColor: row.author_avatar_color || null,
           authorAvatarUrl: row.author_avatar_url || null,
           time: formatNowTime(row.created_at),
@@ -353,7 +366,7 @@ function App() {
     setCurrentUser(null);
   }
 
-  async function handleCreatePost({ content, imageFile, imageDataUrl }) {
+  async function handleCreatePost({ content, topic, imageFile, imageDataUrl }) {
     if (!supabase || !currentUser) return;
     let finalImageUrl = imageDataUrl || null;
 
@@ -366,6 +379,7 @@ function App() {
       .insert({
         user_id: currentUser.id,
         author: currentUser.displayName,
+        topic: topic || "Chia sẻ",
         author_avatar_url: currentUser.avatarUrl || null,
         author_avatar_color: currentUser.avatarColor || "#2563eb",
         content,
@@ -382,6 +396,7 @@ function App() {
       dbId: inserted.id,
       userId: currentUser.id,
       author: inserted.author,
+      topic: inserted.topic || topic || "Chia sẻ",
       avatarColor: inserted.author_avatar_color || currentUser.avatarColor,
       authorAvatarUrl: inserted.author_avatar_url || currentUser.avatarUrl,
       time: formatNowTime(inserted.created_at),
@@ -489,6 +504,17 @@ function App() {
     }
   }
 
+  async function handleSendFeedback(message) {
+    if (supabase && currentUser) {
+      const { error } = await supabase.from("feedback").insert({
+        user_id: currentUser.id,
+        author: currentUser.displayName,
+        message,
+      });
+      if (error) throw error;
+    }
+  }
+
   return (
     <>
       <Header
@@ -517,13 +543,61 @@ function App() {
             className="toolbar-btn toolbar-btn--primary"
             onClick={handleOpenCreatePost}
           >
-            + Đăng bài mới
+            {openModal === "create" ? "Đóng biểu mẫu" : "+ Tạo bài viết"}
           </button>
+        </div>
+
+        <div className="filter-bar">
+          <div className="filter-controls">
+            <label htmlFor="topic-filter" className="filter-label">
+              Chủ đề:
+              <select
+                id="topic-filter"
+                className="filter-select"
+                value={selectedTopic}
+                onChange={(e) => setSelectedTopic(e.target.value)}
+              >
+                <option value="Tất cả">Tất cả</option>
+                {TOPICS.map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="filter-checkbox">
+              <input
+                type="checkbox"
+                checked={likedOnly}
+                onChange={(e) => setLikedOnly(e.target.checked)}
+              />
+              <span>Chỉ xem bài đã thích</span>
+            </label>
+          </div>
+
+          <div className="filter-meta">
+            <span className="filter-count">
+              Đang hiển thị <strong>{filteredPosts.length}/{posts.length}</strong> bài viết
+            </span>
+            {hasActiveFilter && (
+              <button
+                type="button"
+                className="clear-filter-btn"
+                onClick={() => {
+                  setSelectedTopic("Tất cả");
+                  setLikedOnly(false);
+                }}
+              >
+                Xóa bộ lọc
+              </button>
+            )}
+          </div>
         </div>
 
         {showFeed && (
           <NewsFeed
-            posts={posts}
+            posts={filteredPosts}
             currentUser={currentUser}
             onLike={handleLike}
             onAddComment={handleAddComment}
@@ -532,7 +606,7 @@ function App() {
         )}
       </main>
 
-      <Footer />
+      <Footer currentUser={currentUser} onSendFeedback={handleSendFeedback} />
 
       {openModal === "auth" && (
         <AuthModal

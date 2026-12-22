@@ -59,8 +59,11 @@ function PostCard({ post, currentUser, onLike, onAddComment, onRequireAuth }) {
   console.log("Render PostCard:", post.id);
   const [showComments, setShowComments] = useState(false);
   const [commentText, setCommentText] = useState("");
+  const [expanded, setExpanded] = useState(false);
   const colorIndex = Math.abs(Number(post.id) || 1) % AVATAR_COLORS.length;
   const avatarBg = post.avatarColor || AVATAR_COLORS[colorIndex];
+  const content = post.content || "";
+  const isLongPost = content.length > 120;
 
   function handleSubmit(e) {
     e.preventDefault();
@@ -93,9 +96,25 @@ function PostCard({ post, currentUser, onLike, onAddComment, onRequireAuth }) {
             <span className="post-time">{post.time}</span>
           </div>
         </div>
+        {post.topic && <span className="topic-badge">{post.topic}</span>}
       </div>
 
-      {post.content && <p className="post-content">{post.content}</p>}
+      {content && (
+        <div className="post-content-wrap">
+          <p className="post-content">
+            {expanded || !isLongPost ? content : content.slice(0, 120) + "..."}
+          </p>
+          {isLongPost && (
+            <button
+              type="button"
+              className="read-more-btn"
+              onClick={() => setExpanded((v) => !v)}
+            >
+              {expanded ? "Thu gọn" : "Xem thêm"}
+            </button>
+          )}
+        </div>
+      )}
 
       {post.imageUrl && (
         <div className="post-image-wrap">
