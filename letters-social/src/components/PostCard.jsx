@@ -62,6 +62,7 @@ function PostCard({
   onAddComment,
   onRequireAuth,
   onViewProfile,
+  onViewImage,
 }) {
   console.log("Render PostCard:", post.id);
   const [showComments, setShowComments] = useState(false);
@@ -136,14 +137,19 @@ function PostCard({
       )}
 
       {post.imageUrl && (
-        <div className="post-image-wrap">
+        <button
+          type="button"
+          className="post-image-wrap post-image-btn"
+          onClick={() => onViewImage(post.imageUrl)}
+          title="Nhấn để xem ảnh đầy đủ"
+        >
           <img
             src={post.imageUrl}
             alt={`Ảnh bài viết của ${post.author}`}
             className="post-image"
             loading="lazy"
           />
-        </div>
+        </button>
       )}
 
       <div className="post-actions">

@@ -7,7 +7,7 @@ function getInitials(name) {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
-function UserProfileModal({ target, posts, onClose }) {
+function UserProfileModal({ target, posts, onViewImage, onClose }) {
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(Boolean(target?.userId));
 
@@ -102,7 +102,14 @@ function UserProfileModal({ target, posts, onClose }) {
                   </div>
                   {post.content && <p className="my-post-text">{post.content}</p>}
                   {post.imageUrl && (
-                    <img src={post.imageUrl} alt="" className="my-post-thumb" />
+                    <button
+                      type="button"
+                      className="post-image-btn"
+                      onClick={() => onViewImage(post.imageUrl)}
+                      title="Nhấn để xem ảnh đầy đủ"
+                    >
+                      <img src={post.imageUrl} alt="" className="my-post-thumb" />
+                    </button>
                   )}
                 </div>
               ))}

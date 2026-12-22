@@ -9,8 +9,7 @@ function CreatePostModal({ currentUser, onCreatePost, onClose }) {
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
-  function handleFileChange(e) {
-    const file = e.target.files?.[0];
+  function processImageFile(file) {
     if (!file) return;
     if (!file.type.startsWith("image/")) {
       setError("Chỉ hỗ trợ file ảnh từ máy.");
@@ -31,6 +30,29 @@ function CreatePostModal({ currentUser, onCreatePost, onClose }) {
     reader.readAsDataURL(file);
   }
 
+  function handleFileChange(e) {
+    processImageFile(e.target.files?.[0]);
+  }
+
+  function handlePaste(e) {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    for (const item of items) {
+      if (item.type.startsWith("image/")) {
+        const file = item.getAsFile();
+        if (file) {
+          e.preventDefault();
+          const ext = (file.type.split("/")[1] || "png").replace("jpeg", "jpg");
+          const namedFile = new File([file], `pasted-${Date.now()}.${ext}`, {
+            type: file.type,
+          });
+          processImageFile(namedFile);
+          break;
+        }
+      }
+    }
+  }
+
   function clearImage() {
     setImageFile(null);
     setPreviewUrl("");
@@ -40,7 +62,7 @@ function CreatePostModal({ currentUser, onCreatePost, onClose }) {
     e.preventDefault();
     const trimmed = content.trim();
     if (!trimmed && !imageFile) {
-      setError("Nhập nội dung hoặc chọn ảnh từ máy trước khi đăng.");
+      setError("Nhập nội dung hoặc chọn/dán ảnh trước khi đăng.");
       return;
     }
 
@@ -63,7 +85,11 @@ function CreatePostModal({ currentUser, onCreatePost, onClose }) {
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+      <div
+        className="modal-card"
+        onClick={(e) => e.stopPropagation()}
+        onPaste={handlePaste}
+      >
         <div className="modal-header">
           <h2>Tạo bài viết mới</h2>
           <button type="button" className="modal-close" onClick={onClose} aria-label="Đóng">
@@ -92,10 +118,10 @@ function CreatePostModal({ currentUser, onCreatePost, onClose }) {
           </label>
 
           <label className="field">
-            <span>Nội dung bài viết (Shift + Enter để xuống dòng)</span>
+            <span>Nội dung bài viết (Shift + Enter xuống dòng · Ctrl + V dán ảnh)</span>
             <textarea
               rows={4}
-              placeholder="Bạn đang nghĩ gì?"
+              placeholder="Bạn đang nghĩ gì? (Có thể Ctrl + V để dán ảnh)"
               value={content}
               onChange={(e) => setContent(e.target.value)}
             />
@@ -103,7 +129,7 @@ function CreatePostModal({ currentUser, onCreatePost, onClose }) {
 
           <div className="image-upload-group">
             <label className="upload-file-btn">
-              <span>+ Chọn ảnh từ thư mục máy</span>
+              <span>+ Chọn ảnh từ thư mục máy (hoặc Ctrl + V dán ảnh)</span>
               <input
                 type="file"
                 accept="image/*"

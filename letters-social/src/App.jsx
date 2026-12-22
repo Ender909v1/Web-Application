@@ -73,6 +73,7 @@ function App() {
   const [likedOnly, setLikedOnly] = useState(false);
   const [openModal, setOpenModal] = useState(null); // "auth" | "account" | "create" | "admin" | "feedback" | null
   const [viewingProfile, setViewingProfile] = useState(null);
+  const [viewingImage, setViewingImage] = useState(null);
   const [authNotice, setAuthNotice] = useState("");
   const [authInitialEmail, setAuthInitialEmail] = useState("");
   const [pendingCreatePost, setPendingCreatePost] = useState(false);
@@ -676,6 +677,7 @@ function App() {
             onAddComment={handleAddComment}
             onRequireAuth={() => requireAuth("Đăng nhập hoặc đăng ký để bình luận.")}
             onViewProfile={(target) => setViewingProfile(target)}
+            onViewImage={(url) => setViewingImage(url)}
           />
         )}
       </main>
@@ -753,8 +755,34 @@ function App() {
         <UserProfileModal
           target={viewingProfile}
           posts={posts}
+          onViewImage={(url) => setViewingImage(url)}
           onClose={() => setViewingProfile(null)}
         />
+      )}
+
+      {viewingImage && (
+        <div
+          className="lightbox-backdrop"
+          onClick={() => setViewingImage(null)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Xem ảnh đầy đủ"
+        >
+          <button
+            type="button"
+            className="lightbox-close"
+            onClick={() => setViewingImage(null)}
+            aria-label="Đóng ảnh"
+          >
+            ✕
+          </button>
+          <img
+            src={viewingImage}
+            alt="Ảnh đầy đủ"
+            className="lightbox-img"
+            onClick={(e) => e.stopPropagation()}
+          />
+        </div>
       )}
 
       <a

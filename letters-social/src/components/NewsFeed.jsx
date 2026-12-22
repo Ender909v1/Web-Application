@@ -8,6 +8,7 @@ function NewsFeed({
   onAddComment,
   onRequireAuth,
   onViewProfile,
+  onViewImage,
 }) {
   console.log("Render NewsFeed");
   useEffect(() => {
@@ -35,6 +36,7 @@ function NewsFeed({
           onAddComment={onAddComment}
           onRequireAuth={onRequireAuth}
           onViewProfile={onViewProfile}
+          onViewImage={onViewImage}
         />
       ))}
     </section>
