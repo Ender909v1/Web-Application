@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { isSupabaseConfigured } from "../lib/supabase";
 
 function AuthModal({
   accounts,
+  initialEmail = "",
   notice,
   onLogin,
   onRegister,
@@ -10,11 +11,29 @@ function AuthModal({
   onClose,
 }) {
   const [mode, setMode] = useState("login");
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(initialEmail);
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
+  const [formVersion, setFormVersion] = useState(0);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const passwordRef = useRef(null);
+
+  function switchMode(nextMode) {
+    setMode(nextMode);
+    setPassword("");
+    setError("");
+    setFormVersion((v) => v + 1);
+  }
+
+  function selectSavedAccount(accEmail) {
+    setMode("login");
+    setEmail(accEmail);
+    setPassword("");
+    setError("");
+    setFormVersion((v) => v + 1);
+    setTimeout(() => passwordRef.current?.focus(), 0);
+  }
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -24,9 +43,15 @@ function AuthModal({
       setError("Nhập đầy đủ email và mật khẩu.");
       return;
     }
-    if (mode === "register" && !displayName.trim()) {
-      setError("Nhập tên hiển thị.");
-      return;
+    if (mode === "register") {
+      if (!displayName.trim()) {
+        setError("Nhập tên hiển thị.");
+        return;
+      }
+      if (password.length < 6) {
+        setError("Mật khẩu phải có ít nhất 6 ký tự.");
+        return;
+      }
     }
 
     setSubmitting(true);
@@ -70,26 +95,20 @@ function AuthModal({
           <button
             type="button"
             className={`modal-tab ${mode === "login" ? "modal-tab--active" : ""}`}
-            onClick={() => {
-              setMode("login");
-              setError("");
-            }}
+            onClick={() => switchMode("login")}
           >
             Đăng nhập
           </button>
           <button
             type="button"
             className={`modal-tab ${mode === "register" ? "modal-tab--active" : ""}`}
-            onClick={() => {
-              setMode("register");
-              setError("");
-            }}
+            onClick={() => switchMode("register")}
           >
             Đăng ký
           </button>
         </div>
 
-        <form className="modal-form" onSubmit={handleSubmit}>
+        <form key={`${mode}-${formVersion}`} className="modal-form" onSubmit={handleSubmit}>
           {mode === "register" && (
             <label className="field">
               <span>Tên hiển thị</span>
@@ -119,6 +138,7 @@ function AuthModal({
           <label className="field">
             <span>Mật khẩu</span>
             <input
+              ref={passwordRef}
               type="password"
               name="password"
               autoComplete={mode === "login" ? "current-password" : "new-password"}
@@ -148,16 +168,16 @@ function AuthModal({
                   key={acc.id}
                   type="button"
                   className="account-switch-row"
-                  onClick={() => {
-                    setMode("login");
-                    setEmail(acc.email);
-                    setError("");
-                  }}
+                  onClick={() => selectSavedAccount(acc.email)}
                 >
-                  <span
-                    className="account-dot"
-                    style={{ background: acc.avatarColor || "#2563eb" }}
-                  />
+                  {acc.avatarUrl ? (
+                    <img src={acc.avatarUrl} alt="" className="account-dot account-dot--img" />
+                  ) : (
+                    <span
+                      className="account-dot"
+                      style={{ background: acc.avatarColor || "#2563eb" }}
+                    />
+                  )}
                   <span className="account-row-info">
                     <strong>{acc.displayName}</strong>
                     <small>{acc.email}</small>

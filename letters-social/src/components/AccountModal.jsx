@@ -14,6 +14,7 @@ function AccountModal({
   accounts,
   onUpdateProfile,
   onOpenAddAccount,
+  onSwitchToAccount,
   onLogout,
   onClose,
 }) {
@@ -195,7 +196,7 @@ function AccountModal({
                   onClick={() => {
                     if (!isCurrent) {
                       onClose();
-                      onOpenAddAccount();
+                      onSwitchToAccount(acc.email);
                     }
                   }}
                 >

@@ -68,6 +68,7 @@ function App() {
   const [showFeed, setShowFeed] = useState(true);
   const [openModal, setOpenModal] = useState(null); // "auth" | "account" | "create" | null
   const [authNotice, setAuthNotice] = useState("");
+  const [authInitialEmail, setAuthInitialEmail] = useState("");
   const [pendingCreatePost, setPendingCreatePost] = useState(false);
 
   const likerKey = currentUser ? `user:${currentUser.id}` : null;
@@ -86,8 +87,9 @@ function App() {
     });
   }
 
-  function requireAuth(message, openCreateAfter = false) {
+  function requireAuth(message, openCreateAfter = false, initialEmail = "") {
     setAuthNotice(message);
+    setAuthInitialEmail(initialEmail);
     setPendingCreatePost(openCreateAfter);
     setOpenModal("auth");
   }
@@ -174,6 +176,7 @@ function App() {
         return {
           id: row.id,
           dbId: row.id,
+          userId: row.user_id || null,
           author: row.author,
           avatarColor: row.author_avatar_color || null,
           authorAvatarUrl: row.author_avatar_url || null,
@@ -187,6 +190,7 @@ function App() {
             .sort((a, b) => new Date(a.created_at) - new Date(b.created_at))
             .map((c) => ({
               id: c.id,
+              userId: c.user_id || null,
               author: c.author,
               avatarColor: c.author_avatar_color || null,
               avatarUrl: c.author_avatar_url || null,
@@ -297,6 +301,49 @@ function App() {
     };
     setCurrentUser(updated);
     rememberProfile(updated);
+
+    // Sync updated display name & avatar onto user's own posts and comments
+    await Promise.all([
+      supabase
+        .from("posts")
+        .update({
+          author: displayName,
+          author_avatar_url: finalAvatarUrl,
+          author_avatar_color: avatarColor,
+        })
+        .eq("user_id", currentUser.id),
+      supabase
+        .from("comments")
+        .update({
+          author: displayName,
+          author_avatar_url: finalAvatarUrl,
+          author_avatar_color: avatarColor,
+        })
+        .eq("user_id", currentUser.id),
+    ]);
+
+    setPosts((prev) =>
+      prev.map((post) => ({
+        ...post,
+        ...(post.userId === currentUser.id
+          ? {
+              author: displayName,
+              authorAvatarUrl: finalAvatarUrl,
+              avatarColor,
+            }
+          : {}),
+        comments: post.comments.map((c) =>
+          c.userId === currentUser.id
+            ? {
+                ...c,
+                author: displayName,
+                avatarUrl: finalAvatarUrl,
+                avatarColor,
+              }
+            : c
+        ),
+      }))
+    );
   }
 
   async function handleLogout() {
@@ -333,6 +380,7 @@ function App() {
     const newPost = {
       id: inserted.id,
       dbId: inserted.id,
+      userId: currentUser.id,
       author: inserted.author,
       avatarColor: inserted.author_avatar_color || currentUser.avatarColor,
       authorAvatarUrl: inserted.author_avatar_url || currentUser.avatarUrl,
@@ -394,6 +442,7 @@ function App() {
     const tempId = `temp-${Date.now()}`;
     const optimistic = {
       id: tempId,
+      userId: currentUser.id,
       author,
       avatarColor,
       avatarUrl,
@@ -487,13 +536,16 @@ function App() {
 
       {openModal === "auth" && (
         <AuthModal
+          key={authInitialEmail || "auth-default"}
           accounts={savedProfiles}
+          initialEmail={authInitialEmail}
           notice={authNotice}
           onLogin={handleLogin}
           onRegister={handleRegister}
           onSuccess={handleAuthSuccess}
           onClose={() => {
             setAuthNotice("");
+            setAuthInitialEmail("");
             setPendingCreatePost(false);
             setOpenModal(null);
           }}
@@ -507,8 +559,12 @@ function App() {
           onUpdateProfile={handleUpdateProfile}
           onOpenAddAccount={() => {
             setAuthNotice("");
+            setAuthInitialEmail("");
             setPendingCreatePost(false);
             setOpenModal("auth");
+          }}
+          onSwitchToAccount={(email) => {
+            requireAuth(`Nhập mật khẩu để chuyển sang ${email}`, false, email);
           }}
           onLogout={handleLogout}
           onClose={() => setOpenModal(null)}
