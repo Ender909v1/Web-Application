@@ -1612,32 +1612,7 @@ button.comment-toggle-btn--active {
   gap: 10px;
 }
 
-/* Left floating Góp ý tab, My Posts manager, and Profile posts list */
-.feedback-left-tab {
-  position: fixed;
-  left: 0;
-  top: 50%;
-  transform: translateY(-50%);
-  z-index: 95;
-  padding: 12px 10px;
-  border: 0;
-  border-radius: 0 10px 10px 0;
-  background: #2563eb;
-  color: #ffffff;
-  font-family: inherit;
-  font-size: 0.84rem;
-  font-weight: 700;
-  writing-mode: vertical-rl;
-  text-orientation: mixed;
-  cursor: pointer;
-  box-shadow: 2px 4px 14px rgba(37, 99, 235, 0.32);
-  transition: padding-left 0.15s ease, background 0.15s ease;
-}
-
-.feedback-left-tab:hover {
-  background: #1d4ed8;
-  padding-left: 14px;
-}
+/* My Posts manager and Profile posts list */
 
 .modal-card--account {
   max-width: 540px;

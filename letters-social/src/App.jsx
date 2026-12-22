@@ -682,15 +682,6 @@ function App() {
 
       <Footer />
 
-      <button
-        type="button"
-        className="feedback-left-tab"
-        onClick={() => setOpenModal("feedback")}
-        title="Góp ý ứng dụng"
-      >
-        Góp ý
-      </button>
-
       {openModal === "auth" && (
         <AuthModal
           key={authInitialEmail || "auth-default"}
