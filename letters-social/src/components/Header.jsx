@@ -4,7 +4,13 @@ function getInitials(name) {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
-function Header({ currentUser, onOpenAuth, onOpenAccount, onOpenCreatePost }) {
+function Header({
+  currentUser,
+  onOpenAuth,
+  onOpenAccount,
+  onOpenCreatePost,
+  onOpenAdmin,
+}) {
   return (
     <header className="header">
       <div className="header-inner">
@@ -14,6 +20,16 @@ function Header({ currentUser, onOpenAuth, onOpenAccount, onOpenCreatePost }) {
         </div>
 
         <div className="header-actions">
+          {currentUser?.isAdmin && (
+            <button
+              type="button"
+              className="header-btn header-btn--admin"
+              onClick={onOpenAdmin}
+            >
+              Admin
+            </button>
+          )}
+
           <button
             type="button"
             className="header-btn header-btn--post"

@@ -5,6 +5,7 @@ import Footer from "./components/Footer";
 import AuthModal from "./components/AuthModal";
 import AccountModal from "./components/AccountModal";
 import CreatePostModal from "./components/CreatePostModal";
+import AdminModal from "./components/AdminModal";
 import { initialPosts, TOPICS } from "./data/posts";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
 
@@ -150,6 +151,8 @@ function App() {
         bio: data?.bio || "",
         avatarColor: data?.avatar_color || "#2563eb",
         avatarUrl: data?.avatar_url || null,
+        isAdmin: user.app_metadata?.role === "admin",
+        isBanned: Boolean(data?.is_banned),
       };
       setCurrentUser(profile);
       rememberProfile(profile);
@@ -368,6 +371,9 @@ function App() {
 
   async function handleCreatePost({ content, topic, imageFile, imageDataUrl }) {
     if (!supabase || !currentUser) return;
+    if (currentUser.isBanned) {
+      throw new Error("Tài khoản của bạn đang bị khóa.");
+    }
     let finalImageUrl = imageDataUrl || null;
 
     if (imageFile) {
@@ -446,6 +452,7 @@ function App() {
       requireAuth("Đăng nhập hoặc đăng ký để bình luận.");
       return;
     }
+    if (currentUser.isBanned) return;
     const trimmed = text.trim();
     if (!trimmed) return;
 
@@ -504,6 +511,41 @@ function App() {
     }
   }
 
+  async function handleAdminDeletePost(postId) {
+    if (!supabase || !currentUser?.isAdmin) return;
+    const { error } = await supabase.from("posts").delete().eq("id", postId);
+    if (!error) {
+      setPosts((prev) => prev.filter((p) => p.id !== postId));
+    }
+  }
+
+  async function handleAdminChangeTopic(postId, nextTopic) {
+    if (!supabase || !currentUser?.isAdmin) return;
+    const { error } = await supabase
+      .from("posts")
+      .update({ topic: nextTopic })
+      .eq("id", postId);
+    if (!error) {
+      setPosts((prev) =>
+        prev.map((p) => (p.id === postId ? { ...p, topic: nextTopic } : p))
+      );
+    }
+  }
+
+  async function handleAdminDeleteComment(postId, commentId) {
+    if (!supabase || !currentUser?.isAdmin) return;
+    const { error } = await supabase.from("comments").delete().eq("id", commentId);
+    if (!error) {
+      setPosts((prev) =>
+        prev.map((p) =>
+          p.id === postId
+            ? { ...p, comments: p.comments.filter((c) => c.id !== commentId) }
+            : p
+        )
+      );
+    }
+  }
+
   async function handleSendFeedback(message) {
     if (supabase && currentUser) {
       const { error } = await supabase.from("feedback").insert({
@@ -526,6 +568,7 @@ function App() {
         }}
         onOpenAccount={() => setOpenModal("account")}
         onOpenCreatePost={handleOpenCreatePost}
+        onOpenAdmin={() => setOpenModal("admin")}
       />
 
       <main className="page">
@@ -649,6 +692,17 @@ function App() {
         <CreatePostModal
           currentUser={currentUser}
           onCreatePost={handleCreatePost}
+          onClose={() => setOpenModal(null)}
+        />
+      )}
+
+      {openModal === "admin" && currentUser?.isAdmin && (
+        <AdminModal
+          posts={posts}
+          currentUser={currentUser}
+          onDeletePost={handleAdminDeletePost}
+          onChangePostTopic={handleAdminChangeTopic}
+          onDeleteComment={handleAdminDeleteComment}
           onClose={() => setOpenModal(null)}
         />
       )}
