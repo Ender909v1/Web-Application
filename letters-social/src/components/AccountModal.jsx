@@ -22,22 +22,21 @@ function AccountModal({
   const [avatarColor, setAvatarColor] = useState(currentUser.avatarColor || "#2563eb");
   const [avatarUrl, setAvatarUrl] = useState(currentUser.avatarUrl || "");
   const [avatarFile, setAvatarFile] = useState(null);
-  const [avatarError, setAvatarError] = useState("");
-  const [savedMsg, setSavedMsg] = useState("");
+  const [status, setStatus] = useState({ type: "", message: "" });
   const [saving, setSaving] = useState(false);
 
   function handleAvatarFile(e) {
     const file = e.target.files?.[0];
     if (!file) return;
     if (!file.type.startsWith("image/")) {
-      setAvatarError("Chỉ hỗ trợ file ảnh.");
+      setStatus({ type: "error", message: "Chỉ hỗ trợ file ảnh từ máy." });
       return;
     }
     if (file.size > 2 * 1024 * 1024) {
-      setAvatarError("Avatar tối đa 2MB.");
+      setStatus({ type: "error", message: "Ảnh avatar tối đa 2MB." });
       return;
     }
-    setAvatarError("");
+    setStatus({ type: "", message: "" });
     setAvatarFile(file);
     const reader = new FileReader();
     reader.onload = () => {
@@ -50,18 +49,24 @@ function AccountModal({
 
   async function handleSave(e) {
     e.preventDefault();
-    if (!displayName.trim()) return;
+    if (!displayName.trim()) {
+      setStatus({ type: "error", message: "Tên hiển thị không được để trống." });
+      return;
+    }
     setSaving(true);
-    setSavedMsg("");
+    setStatus({ type: "", message: "" });
     try {
       await onUpdateProfile({
         displayName: displayName.trim(),
         bio: bio.trim(),
         avatarColor,
-        avatarUrl: avatarUrl.trim() || null,
+        avatarUrl: avatarUrl || null,
         avatarFile,
       });
-      setSavedMsg("Đã lưu thông tin tài khoản.");
+      setAvatarFile(null);
+      setStatus({ type: "success", message: "Đã lưu thông tin tài khoản thành công!" });
+    } catch {
+      setStatus({ type: "error", message: "Lưu thông tin thất bại. Vui lòng thử lại." });
     } finally {
       setSaving(false);
     }
@@ -94,7 +99,7 @@ function AccountModal({
             <div className="avatar-editor-controls">
               <div className="avatar-btn-row">
                 <label className="upload-file-btn upload-file-btn--sm">
-                  <span>Đổi ảnh avatar</span>
+                  <span>Chọn ảnh từ máy</span>
                   <input type="file" accept="image/*" onChange={handleAvatarFile} hidden />
                 </label>
                 {avatarUrl && (
@@ -110,20 +115,9 @@ function AccountModal({
                   </button>
                 )}
               </div>
-              <input
-                type="url"
-                className="url-input"
-                placeholder="Hoặc dán link ảnh avatar..."
-                value={avatarUrl.startsWith("data:") ? "" : avatarUrl}
-                onChange={(e) => {
-                  setAvatarError("");
-                  setAvatarUrl(e.target.value);
-                }}
-              />
+              <small className="avatar-hint">Hỗ trợ PNG/JPG từ thư mục máy (tối đa 2MB)</small>
             </div>
           </div>
-
-          {avatarError && <p className="form-error">{avatarError}</p>}
 
           <div className="field">
             <span>Màu avatar (khi không dùng ảnh)</span>
@@ -160,7 +154,11 @@ function AccountModal({
             />
           </label>
 
-          {savedMsg && <p className="form-success">{savedMsg}</p>}
+          {status.message && (
+            <p className={status.type === "error" ? "form-error" : "form-success"}>
+              {status.message}
+            </p>
+          )}
 
           <button type="submit" className="primary-btn" disabled={saving}>
             {saving ? "Đang lưu..." : "Lưu thay đổi"}

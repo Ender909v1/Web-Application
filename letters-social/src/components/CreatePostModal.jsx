@@ -2,7 +2,6 @@ import { useState } from "react";
 
 function CreatePostModal({ currentUser, onCreatePost, onClose }) {
   const [content, setContent] = useState("");
-  const [imageUrl, setImageUrl] = useState("");
   const [imageFile, setImageFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState("");
   const [error, setError] = useState("");
@@ -12,7 +11,7 @@ function CreatePostModal({ currentUser, onCreatePost, onClose }) {
     const file = e.target.files?.[0];
     if (!file) return;
     if (!file.type.startsWith("image/")) {
-      setError("Chỉ hỗ trợ file ảnh.");
+      setError("Chỉ hỗ trợ file ảnh từ máy.");
       return;
     }
     if (file.size > 4 * 1024 * 1024) {
@@ -21,7 +20,6 @@ function CreatePostModal({ currentUser, onCreatePost, onClose }) {
     }
     setError("");
     setImageFile(file);
-    setImageUrl("");
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === "string") {
@@ -31,24 +29,16 @@ function CreatePostModal({ currentUser, onCreatePost, onClose }) {
     reader.readAsDataURL(file);
   }
 
-  function handleUrlChange(val) {
-    setImageUrl(val);
-    setImageFile(null);
-    setPreviewUrl(val.trim());
-    setError("");
-  }
-
   function clearImage() {
     setImageFile(null);
-    setImageUrl("");
     setPreviewUrl("");
   }
 
   async function handleSubmit(e) {
     e.preventDefault();
     const trimmed = content.trim();
-    if (!trimmed && !previewUrl) {
-      setError("Nhập nội dung hoặc chọn ảnh trước khi đăng.");
+    if (!trimmed && !imageFile) {
+      setError("Nhập nội dung hoặc chọn ảnh từ máy trước khi đăng.");
       return;
     }
 
@@ -58,11 +48,11 @@ function CreatePostModal({ currentUser, onCreatePost, onClose }) {
       await onCreatePost({
         content: trimmed,
         imageFile,
-        imageDataUrl: previewUrl || null,
+        imageDataUrl: null,
       });
       onClose();
-    } catch (err) {
-      setError(err?.message || "Đăng bài thất bại.");
+    } catch {
+      setError("Đăng bài thất bại. Vui lòng thử lại.");
     } finally {
       setSubmitting(false);
     }
@@ -79,8 +69,7 @@ function CreatePostModal({ currentUser, onCreatePost, onClose }) {
         </div>
 
         <p className="posting-as">
-          Đăng với tư cách:{" "}
-          <strong>{currentUser ? currentUser.displayName : "Guest"}</strong>
+          Đăng với tư cách: <strong>{currentUser.displayName}</strong>
         </p>
 
         <form className="modal-form" onSubmit={handleSubmit}>
@@ -96,7 +85,7 @@ function CreatePostModal({ currentUser, onCreatePost, onClose }) {
 
           <div className="image-upload-group">
             <label className="upload-file-btn">
-              <span>+ Chọn ảnh từ máy</span>
+              <span>+ Chọn ảnh từ thư mục máy</span>
               <input
                 type="file"
                 accept="image/*"
@@ -104,13 +93,6 @@ function CreatePostModal({ currentUser, onCreatePost, onClose }) {
                 hidden
               />
             </label>
-            <input
-              type="url"
-              className="url-input"
-              placeholder="Hoặc dán link ảnh (https://...)"
-              value={imageUrl}
-              onChange={(e) => handleUrlChange(e.target.value)}
-            />
           </div>
 
           {previewUrl && (

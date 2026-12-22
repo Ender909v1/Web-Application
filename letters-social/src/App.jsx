@@ -211,10 +211,35 @@ function App() {
     document.title = `Letters Social - ${posts.length} bài viết`;
   }, [posts.length]);
 
+  function translateAuthError(message, mode) {
+    const msg = (message || "").toLowerCase();
+    if (msg.includes("already registered") || msg.includes("already exists")) {
+      return "Tài khoản đã tồn tại";
+    }
+    if (msg.includes("invalid login credentials")) {
+      return "Đăng nhập không thành công";
+    }
+    if (msg.includes("email not confirmed")) {
+      return "Tài khoản chưa xác nhận email";
+    }
+    if (msg.includes("password") && msg.includes("6")) {
+      return "Mật khẩu phải có ít nhất 6 ký tự";
+    }
+    if (msg.includes("invalid email") || msg.includes("unable to validate email")) {
+      return "Email không hợp lệ";
+    }
+    if (msg.includes("email logins are disabled")) {
+      return "Đăng nhập bằng email đang bị tắt";
+    }
+    return mode === "register"
+      ? "Đăng ký không thành công"
+      : "Đăng nhập không thành công";
+  }
+
   async function handleLogin({ email, password }) {
     if (!supabase) return { error: "Chưa cấu hình Supabase." };
     const { error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) return { error: error.message };
+    if (error) return { error: translateAuthError(error.message, "login") };
     return {};
   }
 
@@ -225,7 +250,10 @@ function App() {
       password,
       options: { data: { display_name: displayName } },
     });
-    if (error) return { error: error.message };
+    if (error) return { error: translateAuthError(error.message, "register") };
+    if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+      return { error: "Tài khoản đã tồn tại" };
+    }
     if (data.user) {
       await supabase.from("profiles").upsert({
         id: data.user.id,
@@ -238,7 +266,7 @@ function App() {
     if (!data.session) {
       return {
         error:
-          "Đăng ký thành công! Kiểm tra email để xác nhận (hoặc tắt Confirm email trong Supabase Auth).",
+          "Đăng ký thành công! Vui lòng xác nhận email để đăng nhập.",
       };
     }
     return {};

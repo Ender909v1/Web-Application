@@ -1073,3 +1073,8 @@ button.comment-toggle-btn--active {
 .comment-login-prompt:hover {
   background: #dbeafe;
 }
+
+.avatar-hint {
+  font-size: 0.74rem;
+  color: #64748b;
+}
