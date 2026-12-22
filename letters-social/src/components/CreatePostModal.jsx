@@ -92,7 +92,7 @@ function CreatePostModal({ currentUser, onCreatePost, onClose }) {
           </label>
 
           <label className="field">
-            <span>Nội dung bài viết</span>
+            <span>Nội dung bài viết (Shift + Enter để xuống dòng)</span>
             <textarea
               rows={4}
               placeholder="Bạn đang nghĩ gì?"

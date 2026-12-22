@@ -1487,3 +1487,127 @@ button.comment-toggle-btn--active {
 .admin-ok-btn:hover {
   background: #dcfce7;
 }
+
+/* Multi-line rendering, header feedback button, clickable author & profile popup */
+.post-content,
+.profile-popup-bio {
+  white-space: pre-wrap;
+}
+
+.header-btn--feedback {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  border: 1.5px solid rgba(255, 255, 255, 0.35);
+}
+
+.header-btn--feedback:hover {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+.post-author-btn {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.post-author-btn:hover strong {
+  color: #2563eb;
+  text-decoration: underline;
+}
+
+.comment-author-btn {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.comment-author-btn:hover {
+  color: #2563eb;
+  text-decoration: underline;
+}
+
+.footer-inner--compact {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.footer-feedback-link {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #2563eb;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.footer-feedback-link:hover {
+  background: #eff6ff;
+  border-color: #93c5fd;
+}
+
+.profile-popup-card {
+  max-width: 400px;
+}
+
+.profile-popup-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  padding: 6px 0 16px;
+}
+
+.profile-popup-avatar {
+  width: 78px;
+  height: 78px;
+  border-radius: 50%;
+  color: #ffffff;
+  font-size: 1.5rem;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #e2e8f0;
+}
+
+.profile-popup-avatar--img {
+  object-fit: cover;
+}
+
+.profile-popup-name-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.profile-popup-name-row h3 {
+  margin: 0;
+  font-size: 1.15rem;
+  color: #0f172a;
+}
+
+.profile-popup-bio {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: #475569;
+  max-width: 100%;
+  word-break: break-word;
+}
+
+.profile-popup-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}

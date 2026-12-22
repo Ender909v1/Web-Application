@@ -6,6 +6,8 @@ import AuthModal from "./components/AuthModal";
 import AccountModal from "./components/AccountModal";
 import CreatePostModal from "./components/CreatePostModal";
 import AdminModal from "./components/AdminModal";
+import FeedbackModal from "./components/FeedbackModal";
+import UserProfileModal from "./components/UserProfileModal";
 import { initialPosts, TOPICS } from "./data/posts";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
 
@@ -69,7 +71,8 @@ function App() {
   const [showFeed, setShowFeed] = useState(true);
   const [selectedTopic, setSelectedTopic] = useState("Tất cả");
   const [likedOnly, setLikedOnly] = useState(false);
-  const [openModal, setOpenModal] = useState(null); // "auth" | "account" | "create" | null
+  const [openModal, setOpenModal] = useState(null); // "auth" | "account" | "create" | "admin" | "feedback" | null
+  const [viewingProfile, setViewingProfile] = useState(null);
   const [authNotice, setAuthNotice] = useState("");
   const [authInitialEmail, setAuthInitialEmail] = useState("");
   const [pendingCreatePost, setPendingCreatePost] = useState(false);
@@ -569,6 +572,7 @@ function App() {
         onOpenAccount={() => setOpenModal("account")}
         onOpenCreatePost={handleOpenCreatePost}
         onOpenAdmin={() => setOpenModal("admin")}
+        onOpenFeedback={() => setOpenModal("feedback")}
       />
 
       <main className="page">
@@ -645,11 +649,12 @@ function App() {
             onLike={handleLike}
             onAddComment={handleAddComment}
             onRequireAuth={() => requireAuth("Đăng nhập hoặc đăng ký để bình luận.")}
+            onViewProfile={(target) => setViewingProfile(target)}
           />
         )}
       </main>
 
-      <Footer currentUser={currentUser} onSendFeedback={handleSendFeedback} />
+      <Footer onOpenFeedback={() => setOpenModal("feedback")} />
 
       {openModal === "auth" && (
         <AuthModal
@@ -704,6 +709,22 @@ function App() {
           onChangePostTopic={handleAdminChangeTopic}
           onDeleteComment={handleAdminDeleteComment}
           onClose={() => setOpenModal(null)}
+        />
+      )}
+
+      {openModal === "feedback" && (
+        <FeedbackModal
+          currentUser={currentUser}
+          onSendFeedback={handleSendFeedback}
+          onClose={() => setOpenModal(null)}
+        />
+      )}
+
+      {viewingProfile && (
+        <UserProfileModal
+          target={viewingProfile}
+          posts={posts}
+          onClose={() => setViewingProfile(null)}
         />
       )}
 

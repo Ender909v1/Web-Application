@@ -148,10 +148,10 @@ function AccountModal({
           </label>
 
           <label className="field">
-            <span>Giới thiệu</span>
-            <input
-              type="text"
+            <span>Giới thiệu (Shift + Enter để xuống dòng)</span>
+            <textarea
               name="bio"
+              rows={3}
               autoComplete="off"
               placeholder="VD: Sinh viên CD25CT5"
               value={bio}

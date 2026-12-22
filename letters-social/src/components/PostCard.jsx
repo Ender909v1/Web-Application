@@ -55,7 +55,14 @@ function CommentIcon() {
   );
 }
 
-function PostCard({ post, currentUser, onLike, onAddComment, onRequireAuth }) {
+function PostCard({
+  post,
+  currentUser,
+  onLike,
+  onAddComment,
+  onRequireAuth,
+  onViewProfile,
+}) {
   console.log("Render PostCard:", post.id);
   const [showComments, setShowComments] = useState(false);
   const [commentText, setCommentText] = useState("");
@@ -79,7 +86,19 @@ function PostCard({ post, currentUser, onLike, onAddComment, onRequireAuth }) {
   return (
     <article className="post-card">
       <div className="post-meta">
-        <div className="post-author">
+        <button
+          type="button"
+          className="post-author post-author-btn"
+          onClick={() =>
+            onViewProfile({
+              userId: post.userId || null,
+              name: post.author,
+              avatarUrl: post.authorAvatarUrl || null,
+              avatarColor: avatarBg,
+            })
+          }
+          title={`Xem thông tin ${post.author}`}
+        >
           {post.authorAvatarUrl ? (
             <img
               src={post.authorAvatarUrl}
@@ -95,7 +114,7 @@ function PostCard({ post, currentUser, onLike, onAddComment, onRequireAuth }) {
             <strong>{post.author}</strong>
             <span className="post-time">{post.time}</span>
           </div>
-        </div>
+        </button>
         {post.topic && <span className="topic-badge">{post.topic}</span>}
       </div>
 
@@ -182,7 +201,20 @@ function PostCard({ post, currentUser, onLike, onAddComment, onRequireAuth }) {
                   )}
                   <div className="comment-bubble">
                     <div className="comment-header">
-                      <span className="comment-author">{c.author}</span>
+                      <button
+                        type="button"
+                        className="comment-author comment-author-btn"
+                        onClick={() =>
+                          onViewProfile({
+                            userId: c.userId || null,
+                            name: c.author,
+                            avatarUrl: c.avatarUrl || null,
+                            avatarColor: c.avatarColor || "#2563eb",
+                          })
+                        }
+                      >
+                        {c.author}
+                      </button>
                       <span className="comment-time">{c.time}</span>
                     </div>
                     <p className="comment-text">{c.text}</p>

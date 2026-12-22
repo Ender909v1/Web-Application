@@ -10,6 +10,7 @@ function Header({
   onOpenAccount,
   onOpenCreatePost,
   onOpenAdmin,
+  onOpenFeedback,
 }) {
   return (
     <header className="header">
@@ -29,6 +30,14 @@ function Header({
               Admin
             </button>
           )}
+
+          <button
+            type="button"
+            className="header-btn header-btn--feedback"
+            onClick={onOpenFeedback}
+          >
+            Góp ý
+          </button>
 
           <button
             type="button"
