@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import PostCard from "./PostCard";
 
-function NewsFeed({ posts, onLike, onAddComment }) {
+function NewsFeed({ posts, currentUser, onLike, onAddComment }) {
   console.log("Render NewsFeed");
   useEffect(() => {
     console.log("NewsFeed: effect setup");
@@ -14,6 +14,7 @@ function NewsFeed({ posts, onLike, onAddComment }) {
         <PostCard
           key={post.id}
           post={post}
+          currentUser={currentUser}
           onLike={onLike}
           onAddComment={onAddComment}
         />

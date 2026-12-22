@@ -9,7 +9,7 @@ const AVATAR_COLORS = [
 ];
 
 function getInitials(name) {
-  const parts = name.trim().split(/\s+/);
+  const parts = (name || "G").trim().split(/\s+/);
   if (parts.length === 1) return parts[0][0].toUpperCase();
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
@@ -55,11 +55,13 @@ function CommentIcon() {
   );
 }
 
-function PostCard({ post, onLike, onAddComment }) {
+function PostCard({ post, currentUser, onLike, onAddComment }) {
   console.log("Render PostCard:", post.id);
   const [showComments, setShowComments] = useState(false);
   const [commentText, setCommentText] = useState("");
-  const avatarBg = AVATAR_COLORS[(post.id - 1) % AVATAR_COLORS.length];
+  const colorIndex = Math.abs(Number(post.id) || 1) % AVATAR_COLORS.length;
+  const avatarBg = post.avatarColor || AVATAR_COLORS[colorIndex];
+  const activeName = currentUser ? currentUser.displayName : "Guest";
 
   function handleSubmit(e) {
     e.preventDefault();
@@ -72,9 +74,17 @@ function PostCard({ post, onLike, onAddComment }) {
     <article className="post-card">
       <div className="post-meta">
         <div className="post-author">
-          <div className="avatar" style={{ background: avatarBg }} aria-hidden="true">
-            {getInitials(post.author)}
-          </div>
+          {post.authorAvatarUrl ? (
+            <img
+              src={post.authorAvatarUrl}
+              alt={post.author}
+              className="avatar avatar--img"
+            />
+          ) : (
+            <div className="avatar" style={{ background: avatarBg }} aria-hidden="true">
+              {getInitials(post.author)}
+            </div>
+          )}
           <div>
             <strong>{post.author}</strong>
             <span className="post-time">{post.time}</span>
@@ -82,7 +92,18 @@ function PostCard({ post, onLike, onAddComment }) {
         </div>
       </div>
 
-      <p className="post-content">{post.content}</p>
+      {post.content && <p className="post-content">{post.content}</p>}
+
+      {post.imageUrl && (
+        <div className="post-image-wrap">
+          <img
+            src={post.imageUrl}
+            alt={`Ảnh bài viết của ${post.author}`}
+            className="post-image"
+            loading="lazy"
+          />
+        </div>
+      )}
 
       <div className="post-actions">
         <div className="post-stats">
@@ -122,17 +143,27 @@ function PostCard({ post, onLike, onAddComment }) {
         <div className="comments-section">
           {post.comments.length === 0 ? (
             <p className="comments-empty">
-              Chưa có bình luận nào. Hãy bình luận với tư cách <strong>Guest</strong>!
+              Chưa có bình luận nào. Hãy bình luận với tư cách <strong>{activeName}</strong>!
             </p>
           ) : (
             <ul className="comments-list">
               {post.comments.map((c) => (
                 <li key={c.id} className="comment-item">
-                  <div className="comment-avatar" aria-hidden="true">G</div>
+                  {c.avatarUrl ? (
+                    <img src={c.avatarUrl} alt={c.author} className="comment-avatar comment-avatar--img" />
+                  ) : (
+                    <div
+                      className="comment-avatar"
+                      style={c.avatarColor ? { background: c.avatarColor, color: "#ffffff" } : undefined}
+                      aria-hidden="true"
+                    >
+                      {getInitials(c.author)}
+                    </div>
+                  )}
                   <div className="comment-bubble">
                     <div className="comment-header">
                       <span className="comment-author">{c.author}</span>
-                      <span className="guest-badge">Guest</span>
+                      {c.author === "Guest" && <span className="guest-badge">Guest</span>}
                       <span className="comment-time">{c.time}</span>
                     </div>
                     <p className="comment-text">{c.text}</p>
@@ -143,11 +174,29 @@ function PostCard({ post, onLike, onAddComment }) {
           )}
 
           <form className="comment-form" onSubmit={handleSubmit}>
-            <div className="comment-avatar" aria-hidden="true">G</div>
+            {currentUser?.avatarUrl ? (
+              <img
+                src={currentUser.avatarUrl}
+                alt={activeName}
+                className="comment-avatar comment-avatar--img"
+              />
+            ) : (
+              <div
+                className="comment-avatar"
+                style={
+                  currentUser?.avatarColor
+                    ? { background: currentUser.avatarColor, color: "#ffffff" }
+                    : undefined
+                }
+                aria-hidden="true"
+              >
+                {getInitials(activeName)}
+              </div>
+            )}
             <input
               type="text"
               className="comment-input"
-              placeholder="Viết bình luận với tư cách Guest..."
+              placeholder={`Viết bình luận với tư cách ${activeName}...`}
               value={commentText}
               onChange={(e) => setCommentText(e.target.value)}
               aria-label="Viết bình luận"
