@@ -42,9 +42,9 @@ function UserProfileModal({ target, posts, onClose }) {
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal-card profile-popup-card" onClick={(e) => e.stopPropagation()}>
+      <div className="modal-card modal-card--account" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
-          <h2>Thông tin tài khoản</h2>
+          <h2>Trang cá nhân</h2>
           <button type="button" className="modal-close" onClick={onClose} aria-label="Đóng">
             ✕
           </button>
@@ -82,8 +82,32 @@ function UserProfileModal({ target, posts, onClose }) {
           </div>
           <div className="admin-stat-box">
             <span className="admin-stat-num">{totalLikes}</span>
-            <span className="admin-stat-label">Lượt thích nhận được</span>
+            <span className="admin-stat-label">Lượt thích</span>
           </div>
+        </div>
+
+        <div className="profile-posts-section">
+          <p className="saved-accounts-title">Bài viết của {displayName}</p>
+          {userPosts.length === 0 ? (
+            <p className="admin-empty">Chưa có bài viết nào.</p>
+          ) : (
+            <div className="profile-posts-list">
+              {userPosts.map((post) => (
+                <div key={post.id} className="my-post-item">
+                  <div className="admin-row-head">
+                    <span className="topic-badge">{post.topic || "Chia sẻ"}</span>
+                    <small>
+                      {post.time} · {post.likes} thích · {post.comments.length} bình luận
+                    </small>
+                  </div>
+                  {post.content && <p className="my-post-text">{post.content}</p>}
+                  {post.imageUrl && (
+                    <img src={post.imageUrl} alt="" className="my-post-thumb" />
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </div>

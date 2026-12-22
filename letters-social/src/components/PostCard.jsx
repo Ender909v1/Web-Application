@@ -188,17 +188,31 @@ function PostCard({
             <ul className="comments-list">
               {post.comments.map((c) => (
                 <li key={c.id} className="comment-item">
-                  {c.avatarUrl ? (
-                    <img src={c.avatarUrl} alt={c.author} className="comment-avatar comment-avatar--img" />
-                  ) : (
-                    <div
-                      className="comment-avatar"
-                      style={c.avatarColor ? { background: c.avatarColor, color: "#ffffff" } : undefined}
-                      aria-hidden="true"
-                    >
-                      {getInitials(c.author)}
-                    </div>
-                  )}
+                  <button
+                    type="button"
+                    className="comment-avatar-btn"
+                    onClick={() =>
+                      onViewProfile({
+                        userId: c.userId || null,
+                        name: c.author,
+                        avatarUrl: c.avatarUrl || null,
+                        avatarColor: c.avatarColor || "#2563eb",
+                      })
+                    }
+                    title={`Xem trang cá nhân ${c.author}`}
+                  >
+                    {c.avatarUrl ? (
+                      <img src={c.avatarUrl} alt={c.author} className="comment-avatar comment-avatar--img" />
+                    ) : (
+                      <div
+                        className="comment-avatar"
+                        style={c.avatarColor ? { background: c.avatarColor, color: "#ffffff" } : undefined}
+                        aria-hidden="true"
+                      >
+                        {getInitials(c.author)}
+                      </div>
+                    )}
+                  </button>
                   <div className="comment-bubble">
                     <div className="comment-header">
                       <button

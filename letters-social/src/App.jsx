@@ -514,6 +514,32 @@ function App() {
     }
   }
 
+  async function handleEditOwnPost(postId, { content, topic }) {
+    if (!supabase || !currentUser) return;
+    const { error } = await supabase
+      .from("posts")
+      .update({ content, topic })
+      .eq("id", postId)
+      .eq("user_id", currentUser.id);
+    if (!error) {
+      setPosts((prev) =>
+        prev.map((p) => (p.id === postId ? { ...p, content, topic } : p))
+      );
+    }
+  }
+
+  async function handleDeleteOwnPost(postId) {
+    if (!supabase || !currentUser) return;
+    const { error } = await supabase
+      .from("posts")
+      .delete()
+      .eq("id", postId)
+      .eq("user_id", currentUser.id);
+    if (!error) {
+      setPosts((prev) => prev.filter((p) => p.id !== postId));
+    }
+  }
+
   async function handleAdminDeletePost(postId) {
     if (!supabase || !currentUser?.isAdmin) return;
     const { error } = await supabase.from("posts").delete().eq("id", postId);
@@ -654,7 +680,16 @@ function App() {
         )}
       </main>
 
-      <Footer onOpenFeedback={() => setOpenModal("feedback")} />
+      <Footer />
+
+      <button
+        type="button"
+        className="feedback-left-tab"
+        onClick={() => setOpenModal("feedback")}
+        title="Góp ý ứng dụng"
+      >
+        Góp ý
+      </button>
 
       {openModal === "auth" && (
         <AuthModal
@@ -678,7 +713,10 @@ function App() {
         <AccountModal
           currentUser={currentUser}
           accounts={savedProfiles}
+          myPosts={posts.filter((p) => p.userId === currentUser.id)}
           onUpdateProfile={handleUpdateProfile}
+          onEditOwnPost={handleEditOwnPost}
+          onDeleteOwnPost={handleDeleteOwnPost}
           onOpenAddAccount={() => {
             setAuthNotice("");
             setAuthInitialEmail("");
