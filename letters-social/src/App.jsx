@@ -8,17 +8,7 @@ import CreatePostModal from "./components/CreatePostModal";
 import { initialPosts } from "./data/posts";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
 
-const STORAGE_GUEST_ID_KEY = "letters_social_guest_id_v1";
 const STORAGE_SAVED_EMAILS_KEY = "letters_social_saved_profiles_v1";
-
-function getGuestKey() {
-  let id = localStorage.getItem(STORAGE_GUEST_ID_KEY);
-  if (!id) {
-    id = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-    localStorage.setItem(STORAGE_GUEST_ID_KEY, id);
-  }
-  return `guest:${id}`;
-}
 
 function formatNowTime(dateInput) {
   const d = dateInput ? new Date(dateInput) : new Date();
@@ -77,9 +67,10 @@ function App() {
   const [posts, setPosts] = useState(() => makeFallbackPosts());
   const [showFeed, setShowFeed] = useState(true);
   const [openModal, setOpenModal] = useState(null); // "auth" | "account" | "create" | null
+  const [authNotice, setAuthNotice] = useState("");
   const [pendingCreatePost, setPendingCreatePost] = useState(false);
 
-  const likerKey = currentUser ? `user:${currentUser.id}` : getGuestKey();
+  const likerKey = currentUser ? `user:${currentUser.id}` : null;
 
   console.log("Render App");
 
@@ -95,16 +86,22 @@ function App() {
     });
   }
 
+  function requireAuth(message, openCreateAfter = false) {
+    setAuthNotice(message);
+    setPendingCreatePost(openCreateAfter);
+    setOpenModal("auth");
+  }
+
   function handleOpenCreatePost() {
     if (currentUser) {
       setOpenModal("create");
     } else {
-      setPendingCreatePost(true);
-      setOpenModal("auth");
+      requireAuth("Đăng nhập hoặc đăng ký để đăng bài viết.", true);
     }
   }
 
   function handleAuthSuccess() {
+    setAuthNotice("");
     if (pendingCreatePost) {
       setPendingCreatePost(false);
       setOpenModal("create");
@@ -113,7 +110,6 @@ function App() {
     }
   }
 
-  // Sync Supabase Auth session & profile
   useEffect(() => {
     if (!isSupabaseConfigured || !supabase) return;
     let active = true;
@@ -161,52 +157,44 @@ function App() {
     };
   }, []);
 
-  // Load posts, comments, and current liker's likes from Supabase
   useEffect(() => {
     if (!isSupabaseConfigured || !supabase) return;
     let active = true;
 
     async function fetchFeed() {
-      const [postsRes, likesRes] = await Promise.all([
-        supabase
-          .from("posts")
-          .select("*, comments(*)")
-          .order("created_at", { ascending: false }),
-        supabase
-          .from("post_likes")
-          .select("post_id")
-          .eq("liker_key", likerKey),
-      ]);
+      const { data: rows, error } = await supabase
+        .from("posts")
+        .select("*, comments(*), post_likes(liker_key)")
+        .order("created_at", { ascending: false });
 
-      if (!active || postsRes.error || !Array.isArray(postsRes.data)) return;
+      if (!active || error || !Array.isArray(rows)) return;
 
-      const likedSet = new Set(
-        (likesRes.data || []).map((row) => row.post_id)
-      );
-
-      const mapped = postsRes.data.map((row) => ({
-        id: row.id,
-        dbId: row.id,
-        author: row.author,
-        avatarColor: row.author_avatar_color || null,
-        authorAvatarUrl: row.author_avatar_url || null,
-        time: formatNowTime(row.created_at),
-        content: row.content,
-        imageUrl: row.image_url || null,
-        likes: row.likes || 0,
-        liked: likedSet.has(row.id),
-        comments: (row.comments || [])
-          .slice()
-          .sort((a, b) => new Date(a.created_at) - new Date(b.created_at))
-          .map((c) => ({
-            id: c.id,
-            author: c.author,
-            avatarColor: c.author_avatar_color || null,
-            avatarUrl: c.author_avatar_url || null,
-            time: formatNowTime(c.created_at),
-            text: c.text,
-          })),
-      }));
+      const mapped = rows.map((row) => {
+        const likesList = row.post_likes || [];
+        return {
+          id: row.id,
+          dbId: row.id,
+          author: row.author,
+          avatarColor: row.author_avatar_color || null,
+          authorAvatarUrl: row.author_avatar_url || null,
+          time: formatNowTime(row.created_at),
+          content: row.content,
+          imageUrl: row.image_url || null,
+          likes: (row.likes || 0) + likesList.length,
+          liked: Boolean(likerKey && likesList.some((l) => l.liker_key === likerKey)),
+          comments: (row.comments || [])
+            .slice()
+            .sort((a, b) => new Date(a.created_at) - new Date(b.created_at))
+            .map((c) => ({
+              id: c.id,
+              author: c.author,
+              avatarColor: c.author_avatar_color || null,
+              avatarUrl: c.author_avatar_url || null,
+              time: formatNowTime(c.created_at),
+              text: c.text,
+            })),
+        };
+      });
 
       if (mapped.length > 0) {
         setPosts(mapped);
@@ -331,6 +319,10 @@ function App() {
   }
 
   async function handleLike(id) {
+    if (!currentUser || !likerKey) {
+      requireAuth("Đăng nhập hoặc đăng ký để thích bài viết.");
+      return;
+    }
     const target = posts.find((p) => p.id === id);
     if (!target) return;
 
@@ -355,21 +347,21 @@ function App() {
           .eq("post_id", target.dbId)
           .eq("liker_key", likerKey);
       }
-      await supabase
-        .from("posts")
-        .update({ likes: nextLikes })
-        .eq("id", target.dbId);
     }
   }
 
   async function handleAddComment(postId, text) {
+    if (!currentUser) {
+      requireAuth("Đăng nhập hoặc đăng ký để bình luận.");
+      return;
+    }
     const trimmed = text.trim();
     if (!trimmed) return;
 
     const target = posts.find((p) => p.id === postId);
-    const author = currentUser ? currentUser.displayName : "Guest";
-    const avatarColor = currentUser?.avatarColor || null;
-    const avatarUrl = currentUser?.avatarUrl || null;
+    const author = currentUser.displayName;
+    const avatarColor = currentUser.avatarColor || null;
+    const avatarUrl = currentUser.avatarUrl || null;
 
     const tempId = `temp-${Date.now()}`;
     const optimistic = {
@@ -394,7 +386,7 @@ function App() {
         .from("comments")
         .insert({
           post_id: target.dbId,
-          user_id: currentUser?.id || null,
+          user_id: currentUser.id,
           author,
           author_avatar_url: avatarUrl,
           author_avatar_color: avatarColor,
@@ -425,6 +417,7 @@ function App() {
       <Header
         currentUser={currentUser}
         onOpenAuth={() => {
+          setAuthNotice("");
           setPendingCreatePost(false);
           setOpenModal("auth");
         }}
@@ -457,6 +450,7 @@ function App() {
             currentUser={currentUser}
             onLike={handleLike}
             onAddComment={handleAddComment}
+            onRequireAuth={() => requireAuth("Đăng nhập hoặc đăng ký để bình luận.")}
           />
         )}
       </main>
@@ -466,11 +460,12 @@ function App() {
       {openModal === "auth" && (
         <AuthModal
           accounts={savedProfiles}
-          notice={pendingCreatePost ? "Đăng nhập hoặc đăng ký để đăng bài viết." : ""}
+          notice={authNotice}
           onLogin={handleLogin}
           onRegister={handleRegister}
           onSuccess={handleAuthSuccess}
           onClose={() => {
+            setAuthNotice("");
             setPendingCreatePost(false);
             setOpenModal(null);
           }}
@@ -483,6 +478,7 @@ function App() {
           accounts={savedProfiles}
           onUpdateProfile={handleUpdateProfile}
           onOpenAddAccount={() => {
+            setAuthNotice("");
             setPendingCreatePost(false);
             setOpenModal("auth");
           }}

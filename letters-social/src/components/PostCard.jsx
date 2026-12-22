@@ -55,16 +55,19 @@ function CommentIcon() {
   );
 }
 
-function PostCard({ post, currentUser, onLike, onAddComment }) {
+function PostCard({ post, currentUser, onLike, onAddComment, onRequireAuth }) {
   console.log("Render PostCard:", post.id);
   const [showComments, setShowComments] = useState(false);
   const [commentText, setCommentText] = useState("");
   const colorIndex = Math.abs(Number(post.id) || 1) % AVATAR_COLORS.length;
   const avatarBg = post.avatarColor || AVATAR_COLORS[colorIndex];
-  const activeName = currentUser ? currentUser.displayName : "Guest";
 
   function handleSubmit(e) {
     e.preventDefault();
+    if (!currentUser) {
+      onRequireAuth();
+      return;
+    }
     if (!commentText.trim()) return;
     onAddComment(post.id, commentText);
     setCommentText("");
@@ -142,9 +145,7 @@ function PostCard({ post, currentUser, onLike, onAddComment }) {
       {showComments && (
         <div className="comments-section">
           {post.comments.length === 0 ? (
-            <p className="comments-empty">
-              Chưa có bình luận nào. Hãy bình luận với tư cách <strong>{activeName}</strong>!
-            </p>
+            <p className="comments-empty">Chưa có bình luận nào.</p>
           ) : (
             <ul className="comments-list">
               {post.comments.map((c) => (
@@ -163,7 +164,6 @@ function PostCard({ post, currentUser, onLike, onAddComment }) {
                   <div className="comment-bubble">
                     <div className="comment-header">
                       <span className="comment-author">{c.author}</span>
-                      {c.author === "Guest" && <span className="guest-badge">Guest</span>}
                       <span className="comment-time">{c.time}</span>
                     </div>
                     <p className="comment-text">{c.text}</p>
@@ -173,42 +173,52 @@ function PostCard({ post, currentUser, onLike, onAddComment }) {
             </ul>
           )}
 
-          <form className="comment-form" onSubmit={handleSubmit}>
-            {currentUser?.avatarUrl ? (
-              <img
-                src={currentUser.avatarUrl}
-                alt={activeName}
-                className="comment-avatar comment-avatar--img"
+          {currentUser ? (
+            <form className="comment-form" onSubmit={handleSubmit}>
+              {currentUser.avatarUrl ? (
+                <img
+                  src={currentUser.avatarUrl}
+                  alt={currentUser.displayName}
+                  className="comment-avatar comment-avatar--img"
+                />
+              ) : (
+                <div
+                  className="comment-avatar"
+                  style={
+                    currentUser.avatarColor
+                      ? { background: currentUser.avatarColor, color: "#ffffff" }
+                      : undefined
+                  }
+                  aria-hidden="true"
+                >
+                  {getInitials(currentUser.displayName)}
+                </div>
+              )}
+              <input
+                type="text"
+                className="comment-input"
+                placeholder={`Viết bình luận với tư cách ${currentUser.displayName}...`}
+                value={commentText}
+                onChange={(e) => setCommentText(e.target.value)}
+                aria-label="Viết bình luận"
               />
-            ) : (
-              <div
-                className="comment-avatar"
-                style={
-                  currentUser?.avatarColor
-                    ? { background: currentUser.avatarColor, color: "#ffffff" }
-                    : undefined
-                }
-                aria-hidden="true"
+              <button
+                type="submit"
+                className="comment-submit-btn"
+                disabled={!commentText.trim()}
               >
-                {getInitials(activeName)}
-              </div>
-            )}
-            <input
-              type="text"
-              className="comment-input"
-              placeholder={`Viết bình luận với tư cách ${activeName}...`}
-              value={commentText}
-              onChange={(e) => setCommentText(e.target.value)}
-              aria-label="Viết bình luận"
-            />
+                Gửi
+              </button>
+            </form>
+          ) : (
             <button
-              type="submit"
-              className="comment-submit-btn"
-              disabled={!commentText.trim()}
+              type="button"
+              className="comment-login-prompt"
+              onClick={onRequireAuth}
             >
-              Gửi
+              Đăng nhập để bình luận bài viết này
             </button>
-          </form>
+          )}
         </div>
       )}
     </article>

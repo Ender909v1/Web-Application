@@ -1056,3 +1056,20 @@ button.comment-toggle-btn--active {
   background: #e2e8f0;
   color: #0f172a;
 }
+
+.comment-login-prompt {
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1.5px dashed #93c5fd;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-family: inherit;
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.comment-login-prompt:hover {
+  background: #dbeafe;
+}

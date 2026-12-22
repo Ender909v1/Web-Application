@@ -227,7 +227,7 @@ function AccountModal({
               onClose();
             }}
           >
-            Đăng xuất (về Guest)
+            Đăng xuất
           </button>
         </div>
       </div>
