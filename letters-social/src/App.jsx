@@ -10,6 +10,7 @@ import FeedbackModal from "./components/FeedbackModal";
 import UserProfileModal from "./components/UserProfileModal";
 import { initialPosts, TOPICS } from "./data/posts";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
+import { getPosts, sendPost } from "./services/postService";
 
 const STORAGE_SAVED_EMAILS_KEY = "letters_social_saved_profiles_v1";
 
@@ -67,7 +68,13 @@ function App() {
     readJson(STORAGE_SAVED_EMAILS_KEY, [])
   );
   const [currentUser, setCurrentUser] = useState(null);
-  const [posts, setPosts] = useState(() => makeFallbackPosts());
+  const [dbPosts, setDbPosts] = useState(() => makeFallbackPosts());
+  const [apiPosts, setApiPosts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [reloadingApi, setReloadingApi] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState("");
   const [showFeed, setShowFeed] = useState(true);
   const [selectedTopic, setSelectedTopic] = useState("Tất cả");
   const [likedOnly, setLikedOnly] = useState(false);
@@ -78,6 +85,7 @@ function App() {
   const [authInitialEmail, setAuthInitialEmail] = useState("");
   const [pendingCreatePost, setPendingCreatePost] = useState(false);
 
+  const posts = [...dbPosts, ...apiPosts];
   const likerKey = currentUser ? `user:${currentUser.id}` : null;
   const filteredPosts = posts.filter(
     (post) =>
@@ -221,7 +229,7 @@ function App() {
       });
 
       if (mapped.length > 0) {
-        setPosts(mapped);
+        setDbPosts(mapped);
       }
     }
 
@@ -230,6 +238,48 @@ function App() {
       active = false;
     };
   }, [likerKey]);
+
+  // Buổi 8: GET bài viết từ REST API (JSONPlaceholder) kèm AbortController
+  useEffect(() => {
+    const controller = new AbortController();
+    async function loadApiPosts() {
+      try {
+        setLoading(true);
+        setError("");
+        const fetched = await getPosts(controller.signal);
+        setApiPosts((prev) => {
+          const prevMap = new Map(prev.map((p) => [p.id, p]));
+          return fetched.map((item) => prevMap.get(item.id) || item);
+        });
+      } catch (err) {
+        if (err.name !== "AbortError") {
+          setError(err.message || "Không tải được bài viết");
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      }
+    }
+    loadApiPosts();
+    return () => controller.abort();
+  }, []);
+
+  async function handleReloadApi() {
+    try {
+      setReloadingApi(true);
+      setError("");
+      const fetched = await getPosts();
+      setApiPosts((prev) => {
+        const prevMap = new Map(prev.map((p) => [p.id, p]));
+        return fetched.map((item) => prevMap.get(item.id) || item);
+      });
+    } catch (err) {
+      setError(err.message || "Không tải được bài viết");
+    } finally {
+      setReloadingApi(false);
+    }
+  }
 
   useEffect(() => {
     document.title = `Letters Social - ${posts.length} bài viết`;
@@ -342,7 +392,7 @@ function App() {
         .eq("user_id", currentUser.id),
     ]);
 
-    setPosts((prev) =>
+    setDbPosts((prev) =>
       prev.map((post) => ({
         ...post,
         ...(post.userId === currentUser.id
@@ -378,45 +428,59 @@ function App() {
     if (currentUser.isBanned) {
       throw new Error("Tài khoản của bạn đang bị khóa.");
     }
-    let finalImageUrl = imageDataUrl || null;
 
-    if (imageFile) {
-      finalImageUrl = await uploadImageToStorage(imageFile, "posts");
-    }
+    setSending(true);
+    setSendError("");
+    try {
+      await sendPost({ topic: topic || "Chia sẻ", content });
 
-    const { data: inserted, error: insertError } = await supabase
-      .from("posts")
-      .insert({
-        user_id: currentUser.id,
-        author: currentUser.displayName,
-        topic: topic || "Chia sẻ",
-        author_avatar_url: currentUser.avatarUrl || null,
-        author_avatar_color: currentUser.avatarColor || "#2563eb",
-        content,
-        image_url: finalImageUrl,
+      let finalImageUrl = imageDataUrl || null;
+      if (imageFile) {
+        finalImageUrl = await uploadImageToStorage(imageFile, "posts");
+      }
+
+      const { data: inserted, error: insertError } = await supabase
+        .from("posts")
+        .insert({
+          user_id: currentUser.id,
+          author: currentUser.displayName,
+          topic: topic || "Chia sẻ",
+          author_avatar_url: currentUser.avatarUrl || null,
+          author_avatar_color: currentUser.avatarColor || "#2563eb",
+          content,
+          image_url: finalImageUrl,
+          likes: 0,
+        })
+        .select()
+        .single();
+
+      if (insertError) throw insertError;
+
+      const newPost = {
+        id: inserted.id,
+        dbId: inserted.id,
+        userId: currentUser.id,
+        author: inserted.author,
+        topic: inserted.topic || topic || "Chia sẻ",
+        avatarColor: inserted.author_avatar_color || currentUser.avatarColor,
+        authorAvatarUrl: inserted.author_avatar_url || currentUser.avatarUrl,
+        time: formatNowTime(inserted.created_at),
+        content: inserted.content,
+        imageUrl: inserted.image_url || null,
         likes: 0,
-      })
-      .select()
-      .single();
-
-    if (insertError) throw insertError;
-
-    const newPost = {
-      id: inserted.id,
-      dbId: inserted.id,
-      userId: currentUser.id,
-      author: inserted.author,
-      topic: inserted.topic || topic || "Chia sẻ",
-      avatarColor: inserted.author_avatar_color || currentUser.avatarColor,
-      authorAvatarUrl: inserted.author_avatar_url || currentUser.avatarUrl,
-      time: formatNowTime(inserted.created_at),
-      content: inserted.content,
-      imageUrl: inserted.image_url || null,
-      likes: 0,
-      liked: false,
-      comments: [],
-    };
-    setPosts((prev) => [newPost, ...prev]);
+        liked: false,
+        comments: [],
+      };
+      setDbPosts((prev) => [newPost, ...prev]);
+      setShowFeed(true);
+      setSelectedTopic("Tất cả");
+      setLikedOnly(false);
+    } catch (err) {
+      setSendError(err?.message || "Gửi bài viết thất bại");
+      throw err;
+    } finally {
+      setSending(false);
+    }
   }
 
   async function handleLike(id) {
@@ -430,7 +494,16 @@ function App() {
     const nextLiked = !target.liked;
     const nextLikes = Math.max(0, target.likes + (nextLiked ? 1 : -1));
 
-    setPosts((prev) =>
+    if (target.isApi) {
+      setApiPosts((prev) =>
+        prev.map((post) =>
+          post.id === id ? { ...post, likes: nextLikes, liked: nextLiked } : post
+        )
+      );
+      return;
+    }
+
+    setDbPosts((prev) =>
       prev.map((post) =>
         post.id === id ? { ...post, likes: nextLikes, liked: nextLiked } : post
       )
@@ -476,7 +549,18 @@ function App() {
       text: trimmed,
     };
 
-    setPosts((prev) =>
+    if (target?.isApi) {
+      setApiPosts((prev) =>
+        prev.map((post) =>
+          post.id === postId
+            ? { ...post, comments: [...post.comments, optimistic] }
+            : post
+        )
+      );
+      return;
+    }
+
+    setDbPosts((prev) =>
       prev.map((post) =>
         post.id === postId
           ? { ...post, comments: [...post.comments, optimistic] }
@@ -499,7 +583,7 @@ function App() {
         .single();
 
       if (inserted) {
-        setPosts((prev) =>
+        setDbPosts((prev) =>
           prev.map((post) =>
             post.id === postId
               ? {
@@ -517,13 +601,13 @@ function App() {
 
   async function handleEditOwnPost(postId, { content, topic }) {
     if (!supabase || !currentUser) return;
-    const { error } = await supabase
+    const { error: err } = await supabase
       .from("posts")
       .update({ content, topic })
       .eq("id", postId)
       .eq("user_id", currentUser.id);
-    if (!error) {
-      setPosts((prev) =>
+    if (!err) {
+      setDbPosts((prev) =>
         prev.map((p) => (p.id === postId ? { ...p, content, topic } : p))
       );
     }
@@ -531,42 +615,62 @@ function App() {
 
   async function handleDeleteOwnPost(postId) {
     if (!supabase || !currentUser) return;
-    const { error } = await supabase
+    const { error: err } = await supabase
       .from("posts")
       .delete()
       .eq("id", postId)
       .eq("user_id", currentUser.id);
-    if (!error) {
-      setPosts((prev) => prev.filter((p) => p.id !== postId));
+    if (!err) {
+      setDbPosts((prev) => prev.filter((p) => p.id !== postId));
     }
   }
 
   async function handleAdminDeletePost(postId) {
+    if (String(postId).startsWith("api-")) {
+      setApiPosts((prev) => prev.filter((p) => p.id !== postId));
+      return;
+    }
     if (!supabase || !currentUser?.isAdmin) return;
-    const { error } = await supabase.from("posts").delete().eq("id", postId);
-    if (!error) {
-      setPosts((prev) => prev.filter((p) => p.id !== postId));
+    const { error: err } = await supabase.from("posts").delete().eq("id", postId);
+    if (!err) {
+      setDbPosts((prev) => prev.filter((p) => p.id !== postId));
     }
   }
 
   async function handleAdminChangeTopic(postId, nextTopic) {
+    if (String(postId).startsWith("api-")) {
+      setApiPosts((prev) =>
+        prev.map((p) => (p.id === postId ? { ...p, topic: nextTopic } : p))
+      );
+      return;
+    }
     if (!supabase || !currentUser?.isAdmin) return;
-    const { error } = await supabase
+    const { error: err } = await supabase
       .from("posts")
       .update({ topic: nextTopic })
       .eq("id", postId);
-    if (!error) {
-      setPosts((prev) =>
+    if (!err) {
+      setDbPosts((prev) =>
         prev.map((p) => (p.id === postId ? { ...p, topic: nextTopic } : p))
       );
     }
   }
 
   async function handleAdminDeleteComment(postId, commentId) {
+    if (String(postId).startsWith("api-")) {
+      setApiPosts((prev) =>
+        prev.map((p) =>
+          p.id === postId
+            ? { ...p, comments: p.comments.filter((c) => c.id !== commentId) }
+            : p
+        )
+      );
+      return;
+    }
     if (!supabase || !currentUser?.isAdmin) return;
-    const { error } = await supabase.from("comments").delete().eq("id", commentId);
-    if (!error) {
-      setPosts((prev) =>
+    const { error: err } = await supabase.from("comments").delete().eq("id", commentId);
+    if (!err) {
+      setDbPosts((prev) =>
         prev.map((p) =>
           p.id === postId
             ? { ...p, comments: p.comments.filter((c) => c.id !== commentId) }
@@ -604,13 +708,24 @@ function App() {
 
       <main className="page">
         <div className="page-toolbar">
-          <button
-            type="button"
-            className="toolbar-btn"
-            onClick={() => setShowFeed((prev) => !prev)}
-          >
-            {showFeed ? "Ẩn bảng tin" : "Hiện bảng tin"}
-          </button>
+          <div className="toolbar-group">
+            <button
+              type="button"
+              className="toolbar-btn"
+              onClick={() => setShowFeed((prev) => !prev)}
+            >
+              {showFeed ? "Ẩn bảng tin" : "Hiện bảng tin"}
+            </button>
+
+            <button
+              type="button"
+              className="toolbar-btn"
+              onClick={handleReloadApi}
+              disabled={reloadingApi || loading}
+            >
+              {reloadingApi ? "Đang tải API..." : "Tải lại từ API"}
+            </button>
+          </div>
 
           <button
             type="button"
@@ -654,6 +769,11 @@ function App() {
             <span className="filter-count">
               Đang hiển thị <strong>{filteredPosts.length}/{posts.length}</strong> bài viết
             </span>
+            {posts.length > 0 && (
+              <span className="source-counts">
+                Cục bộ/DB: <strong>{dbPosts.length}</strong> · API: <strong>{apiPosts.length}</strong>
+              </span>
+            )}
             {hasActiveFilter && (
               <button
                 type="button"
@@ -668,6 +788,27 @@ function App() {
             )}
           </div>
         </div>
+
+        {loading && (
+          <p className="api-status" role="status">
+            Đang tải bài viết từ API...
+          </p>
+        )}
+        {error && (
+          <p className="api-error" role="alert">
+            {error}. Đang dùng dữ liệu mẫu.
+          </p>
+        )}
+        {sending && (
+          <p className="api-status" role="status">
+            Đang gửi bài viết...
+          </p>
+        )}
+        {sendError && (
+          <p className="api-error" role="alert">
+            {sendError}
+          </p>
+        )}
 
         {showFeed && (
           <NewsFeed
