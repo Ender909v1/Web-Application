@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { canShowFeedbackButton } from "../utils/feedbackPolicy";
 
 function getInitials(name) {
   const parts = (name || "G").trim().split(/\s+/);
@@ -38,6 +39,8 @@ function Header({
     setMenuOpen(false);
     if (action) action();
   }
+
+  const showFeedback = canShowFeedbackButton(currentUser);
 
   const userAvatar = currentUser ? (
     currentUser.avatarUrl ? (
@@ -84,13 +87,15 @@ function Header({
               </button>
             )}
 
-            <button
-              type="button"
-              className="header-btn header-btn--feedback"
-              onClick={onOpenFeedback}
-            >
-              Góp ý
-            </button>
+            {showFeedback && (
+              <button
+                type="button"
+                className="header-btn header-btn--feedback"
+                onClick={onOpenFeedback}
+              >
+                Góp ý
+              </button>
+            )}
 
             <button
               type="button"
@@ -177,13 +182,15 @@ function Header({
               + Đăng bài
             </button>
 
-            <button
-              type="button"
-              className="header-btn header-btn--feedback header-mobile-btn"
-              onClick={() => handleAction(onOpenFeedback)}
-            >
-              Góp ý
-            </button>
+            {showFeedback && (
+              <button
+                type="button"
+                className="header-btn header-btn--feedback header-mobile-btn"
+                onClick={() => handleAction(onOpenFeedback)}
+              >
+                Góp ý
+              </button>
+            )}
 
             {currentUser?.isAdmin && (
               <button

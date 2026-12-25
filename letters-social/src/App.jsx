@@ -11,6 +11,10 @@ import UserProfileModal from "./components/UserProfileModal";
 import { initialPosts, TOPICS } from "./data/posts";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
 import { getPosts, sendPost } from "./services/postService";
+import {
+  canUseFeedback,
+  validateFeedbackSubmission,
+} from "./utils/feedbackPolicy";
 
 const STORAGE_SAVED_EMAILS_KEY = "letters_social_saved_profiles_v1";
 
@@ -83,7 +87,7 @@ function App() {
   const [viewingImage, setViewingImage] = useState(null);
   const [authNotice, setAuthNotice] = useState("");
   const [authInitialEmail, setAuthInitialEmail] = useState("");
-  const [pendingCreatePost, setPendingCreatePost] = useState(false);
+  const [pendingModal, setPendingModal] = useState(null); // "create" | "feedback" | null
 
   const posts = [...dbPosts, ...apiPosts];
   const likerKey = currentUser ? `user:${currentUser.id}` : null;
@@ -108,10 +112,10 @@ function App() {
     });
   }
 
-  function requireAuth(message, openCreateAfter = false, initialEmail = "") {
+  function requireAuth(message, nextModal = null, initialEmail = "") {
     setAuthNotice(message);
     setAuthInitialEmail(initialEmail);
-    setPendingCreatePost(openCreateAfter);
+    setPendingModal(nextModal);
     setOpenModal("auth");
   }
 
@@ -123,15 +127,31 @@ function App() {
     if (currentUser) {
       setOpenModal("create");
     } else {
-      requireAuth("Đăng nhập hoặc đăng ký để đăng bài viết.", true);
+      requireAuth("Đăng nhập hoặc đăng ký để đăng bài viết.", "create");
     }
   }
 
-  function handleAuthSuccess() {
+  function handleOpenFeedback() {
+    if (currentUser?.isAdmin) return;
+    if (openModal === "feedback") {
+      setOpenModal(null);
+      return;
+    }
+    if (canUseFeedback(currentUser)) {
+      setOpenModal("feedback");
+    } else {
+      requireAuth("Đăng nhập hoặc đăng ký để gửi góp ý.", "feedback");
+    }
+  }
+
+  function handleAuthSuccess(result) {
     setAuthNotice("");
-    if (pendingCreatePost) {
-      setPendingCreatePost(false);
+    const next = pendingModal;
+    setPendingModal(null);
+    if (next === "create") {
       setOpenModal("create");
+    } else if (next === "feedback") {
+      setOpenModal(result?.isAdmin ? null : "feedback");
     } else {
       setOpenModal(null);
     }
@@ -312,9 +332,9 @@ function App() {
 
   async function handleLogin({ email, password }) {
     if (!supabase) return { error: "Chưa cấu hình Supabase." };
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) return { error: translateAuthError(error.message, "login") };
-    return {};
+    return { isAdmin: data?.user?.app_metadata?.role === "admin" };
   }
 
   async function handleRegister({ email, password, displayName }) {
@@ -343,7 +363,7 @@ function App() {
           "Đăng ký thành công! Vui lòng xác nhận email để đăng nhập.",
       };
     }
-    return {};
+    return { isAdmin: data?.user?.app_metadata?.role === "admin" };
   }
 
   async function handleUpdateProfile({ displayName, bio, avatarColor, avatarUrl, avatarFile }) {
@@ -681,14 +701,20 @@ function App() {
   }
 
   async function handleSendFeedback(message) {
-    if (supabase && currentUser) {
-      const { error } = await supabase.from("feedback").insert({
-        user_id: currentUser.id,
-        author: currentUser.displayName,
-        message,
-      });
-      if (error) throw error;
+    const check = validateFeedbackSubmission({
+      user: currentUser,
+      message,
+      isSupabaseReady: Boolean(supabase),
+    });
+    if (!check.ok) {
+      throw new Error(check.error);
     }
+    const { error } = await supabase.from("feedback").insert({
+      user_id: currentUser.id,
+      author: currentUser.displayName,
+      message: check.message,
+    });
+    if (error) throw error;
   }
 
   return (
@@ -697,13 +723,13 @@ function App() {
         currentUser={currentUser}
         onOpenAuth={() => {
           setAuthNotice("");
-          setPendingCreatePost(false);
+          setPendingModal(null);
           setOpenModal("auth");
         }}
         onOpenAccount={() => setOpenModal("account")}
         onOpenCreatePost={handleOpenCreatePost}
         onOpenAdmin={() => setOpenModal("admin")}
-        onOpenFeedback={() => setOpenModal("feedback")}
+        onOpenFeedback={handleOpenFeedback}
       />
 
       <main className="page">
@@ -837,7 +863,7 @@ function App() {
           onClose={() => {
             setAuthNotice("");
             setAuthInitialEmail("");
-            setPendingCreatePost(false);
+            setPendingModal(null);
             setOpenModal(null);
           }}
         />
@@ -854,11 +880,11 @@ function App() {
           onOpenAddAccount={() => {
             setAuthNotice("");
             setAuthInitialEmail("");
-            setPendingCreatePost(false);
+            setPendingModal(null);
             setOpenModal("auth");
           }}
           onSwitchToAccount={(email) => {
-            requireAuth(`Nhập mật khẩu để chuyển sang ${email}`, false, email);
+            requireAuth(`Nhập mật khẩu để chuyển sang ${email}`, null, email);
           }}
           onLogout={handleLogout}
           onClose={() => setOpenModal(null)}
@@ -884,7 +910,7 @@ function App() {
         />
       )}
 
-      {openModal === "feedback" && (
+      {openModal === "feedback" && canUseFeedback(currentUser) && (
         <FeedbackModal
           currentUser={currentUser}
           onSendFeedback={handleSendFeedback}

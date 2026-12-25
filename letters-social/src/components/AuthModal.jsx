@@ -68,7 +68,7 @@ function AuthModal({
       if (result?.error) {
         setError(result.error);
       } else {
-        (onSuccess || onClose)();
+        (onSuccess || onClose)(result);
       }
     } finally {
       setSubmitting(false);
