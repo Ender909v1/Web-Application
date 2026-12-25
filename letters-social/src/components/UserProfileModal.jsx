@@ -29,11 +29,20 @@ function UserProfileModal({ target, posts, onViewImage, onClose }) {
     };
   }, [target?.userId]);
 
+  useEffect(() => {
+    function handleKeyDown(e) {
+      if (e.key === "Escape") onClose();
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [onClose]);
+
   const displayName = profile?.display_name || target.name;
   const bio = profile?.bio || "";
   const avatarUrl = profile?.avatar_url || target.avatarUrl || null;
   const avatarColor = profile?.avatar_color || target.avatarColor || "#2563eb";
   const isAdmin = profile?.role === "admin";
+  const isBanned = Boolean(profile?.is_banned);
 
   const userPosts = posts.filter((p) =>
     target.userId ? p.userId === target.userId : p.author === target.name
@@ -42,76 +51,105 @@ function UserProfileModal({ target, posts, onViewImage, onClose }) {
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal-card modal-card--account" onClick={(e) => e.stopPropagation()}>
-        <div className="modal-header">
-          <h2>Trang cá nhân</h2>
-          <button type="button" className="modal-close" onClick={onClose} aria-label="Đóng">
+      <div
+        className="modal-card modal-card--profile"
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Trang cá nhân của ${displayName}`}
+      >
+        <div className="profile-wall-cover">
+          <span className="profile-wall-title">Trang cá nhân</span>
+          <button
+            type="button"
+            className="profile-wall-close"
+            onClick={onClose}
+            aria-label="Đóng"
+          >
             ✕
           </button>
         </div>
 
-        <div className="profile-popup-hero">
-          {avatarUrl ? (
-            <img
-              src={avatarUrl}
-              alt={displayName}
-              className="profile-popup-avatar profile-popup-avatar--img"
-            />
-          ) : (
-            <div className="profile-popup-avatar" style={{ background: avatarColor }}>
-              {getInitials(displayName)}
+        <div className="profile-wall-summary">
+          <div className="profile-wall-identity">
+            {avatarUrl ? (
+              <img
+                src={avatarUrl}
+                alt={displayName}
+                className="profile-wall-avatar profile-wall-avatar--img"
+              />
+            ) : (
+              <div
+                className="profile-wall-avatar"
+                style={{ background: avatarColor }}
+              >
+                {getInitials(displayName)}
+              </div>
+            )}
+
+            <div className="profile-wall-meta">
+              <div className="profile-popup-name-row">
+                <h3>{displayName}</h3>
+                {isAdmin && <span className="admin-pill">ADMIN</span>}
+                {isBanned && <span className="banned-pill">BỊ KHÓA</span>}
+              </div>
+
+              <p className="profile-popup-bio">
+                {loading
+                  ? "Đang tải..."
+                  : bio || "Thành viên Letters Social Mini"}
+              </p>
+
+              <div className="profile-popup-stats">
+                <div className="profile-stat-chip">
+                  <span className="profile-stat-num">{userPosts.length}</span>
+                  <span className="profile-stat-label">Bài viết</span>
+                </div>
+                <div className="profile-stat-chip">
+                  <span className="profile-stat-num">{totalLikes}</span>
+                  <span className="profile-stat-label">Lượt thích</span>
+                </div>
+              </div>
             </div>
-          )}
-
-          <div className="profile-popup-name-row">
-            <h3>{displayName}</h3>
-            {isAdmin && <span className="admin-pill">ADMIN</span>}
-          </div>
-
-          <p className="profile-popup-bio">
-            {loading
-              ? "Đang tải..."
-              : bio || "Thành viên Letters Social Mini"}
-          </p>
-        </div>
-
-        <div className="profile-popup-stats">
-          <div className="admin-stat-box">
-            <span className="admin-stat-num">{userPosts.length}</span>
-            <span className="admin-stat-label">Bài viết</span>
-          </div>
-          <div className="admin-stat-box">
-            <span className="admin-stat-num">{totalLikes}</span>
-            <span className="admin-stat-label">Lượt thích</span>
           </div>
         </div>
 
         <div className="profile-posts-section">
-          <p className="saved-accounts-title">Bài viết của {displayName}</p>
+          <div className="profile-posts-head">
+            <p className="saved-accounts-title">Bài viết của {displayName}</p>
+            <span className="profile-posts-count">{userPosts.length}</span>
+          </div>
+
           {userPosts.length === 0 ? (
             <p className="admin-empty">Chưa có bài viết nào.</p>
           ) : (
             <div className="profile-posts-list">
               {userPosts.map((post) => (
-                <div key={post.id} className="my-post-item">
-                  <div className="admin-row-head">
+                <article key={post.id} className="profile-wall-post">
+                  <div className="profile-wall-post-head">
                     <span className="topic-badge">{post.topic || "Chia sẻ"}</span>
-                    <small>
+                    <small className="profile-wall-post-meta">
                       {post.time} · {post.likes} thích · {post.comments.length} bình luận
                     </small>
                   </div>
-                  {post.content && <p className="my-post-text">{post.content}</p>}
+                  {post.content && (
+                    <p className="profile-wall-post-text">{post.content}</p>
+                  )}
                   {post.imageUrl && (
                     <button
                       type="button"
-                      className="post-image-btn"
+                      className="post-image-btn profile-wall-img-btn"
                       onClick={() => onViewImage(post.imageUrl)}
                       title="Nhấn để xem ảnh đầy đủ"
                     >
-                      <img src={post.imageUrl} alt="" className="my-post-thumb" />
+                      <img
+                        src={post.imageUrl}
+                        alt=""
+                        className="profile-wall-post-thumb"
+                      />
                     </button>
                   )}
-                </div>
+                </article>
               ))}
             </div>
           )}
