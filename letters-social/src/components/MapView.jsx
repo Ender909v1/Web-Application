@@ -1,10 +1,31 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import mapboxgl from "mapbox-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
 import MapboxGeocoder from "@mapbox/mapbox-gl-geocoder";
 import "@mapbox/mapbox-gl-geocoder/dist/mapbox-gl-geocoder.css";
+import * as maplibregl from "maplibre-gl";
+import "maplibre-gl/dist/maplibre-gl.css";
 
 const HCM = [106.7009, 10.7769]; // [longitude, latitude]
+
+const OSM_STYLE = {
+  version: 8,
+  sources: {
+    osm: {
+      type: "raster",
+      tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+      tileSize: 256,
+      attribution: "© OpenStreetMap contributors",
+    },
+  },
+  layers: [
+    {
+      id: "osm-tiles",
+      type: "raster",
+      source: "osm",
+    },
+  ],
+};
 
 function MapView({ onLocationChange }) {
   const containerRef = useRef(null);
@@ -13,44 +34,82 @@ function MapView({ onLocationChange }) {
   const callbackRef = useRef(onLocationChange);
   const token = import.meta.env.VITE_MAPBOX_TOKEN;
 
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState([]);
+  const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState("");
+
   useEffect(() => {
     callbackRef.current = onLocationChange;
   }, [onLocationChange]);
 
   useEffect(() => {
-    if (!token || !containerRef.current) return;
+    if (!containerRef.current) return;
 
-    const map = new mapboxgl.Map({
-      accessToken: token,
+    if (token) {
+      const map = new mapboxgl.Map({
+        accessToken: token,
+        container: containerRef.current,
+        style: "mapbox://styles/mapbox/streets-v12",
+        center: HCM,
+        zoom: 11,
+      });
+      mapRef.current = map;
+      map.addControl(new mapboxgl.NavigationControl());
+
+      const marker = new mapboxgl.Marker({ color: "#e63946" })
+        .setLngLat(HCM)
+        .addTo(map);
+      markerRef.current = marker;
+
+      const geocoder = new MapboxGeocoder({
+        accessToken: token,
+        mapboxgl,
+        marker: false,
+        placeholder: "Tìm địa điểm...",
+      });
+      map.addControl(geocoder, "top-left");
+
+      function handleGeocoderResult(event) {
+        const center = event.result?.center;
+        if (!center) return;
+        const [lng, lat] = center;
+        marker.setLngLat([lng, lat]);
+        callbackRef.current?.({ lng, lat });
+      }
+      geocoder.on("result", handleGeocoderResult);
+
+      function selectPoint(event) {
+        const { lng, lat } = event.lngLat;
+        marker.setLngLat([lng, lat]);
+        callbackRef.current?.({ lng, lat });
+      }
+      map.on("click", selectPoint);
+
+      return () => {
+        geocoder.off("result", handleGeocoderResult);
+        map.off("click", selectPoint);
+        marker.remove();
+        map.remove();
+        mapRef.current = null;
+        markerRef.current = null;
+      };
+    }
+
+    // Free fallback: MapLibre GL + OpenStreetMap tiles (no token required)
+    const map = new maplibregl.Map({
       container: containerRef.current,
-      style: "mapbox://styles/mapbox/streets-v12",
+      style: OSM_STYLE,
       center: HCM,
       zoom: 11,
     });
     mapRef.current = map;
-    map.addControl(new mapboxgl.NavigationControl());
+    map.addControl(new maplibregl.NavigationControl());
 
-    const marker = new mapboxgl.Marker({ color: "#e63946" })
+    const marker = new maplibregl.Marker({ color: "#e63946" })
       .setLngLat(HCM)
       .addTo(map);
     markerRef.current = marker;
-
-    const geocoder = new MapboxGeocoder({
-      accessToken: token,
-      mapboxgl,
-      marker: false,
-      placeholder: "Tìm địa điểm...",
-    });
-    map.addControl(geocoder, "top-left");
-
-    function handleGeocoderResult(event) {
-      const center = event.result?.center;
-      if (!center) return;
-      const [lng, lat] = center;
-      marker.setLngLat([lng, lat]);
-      callbackRef.current?.({ lng, lat });
-    }
-    geocoder.on("result", handleGeocoderResult);
 
     function selectPoint(event) {
       const { lng, lat } = event.lngLat;
@@ -60,7 +119,6 @@ function MapView({ onLocationChange }) {
     map.on("click", selectPoint);
 
     return () => {
-      geocoder.off("result", handleGeocoderResult);
       map.off("click", selectPoint);
       marker.remove();
       map.remove();
@@ -69,20 +127,86 @@ function MapView({ onLocationChange }) {
     };
   }, [token]);
 
-  if (!token) {
-    return (
-      <p className="api-error" role="alert">
-        Chưa cấu hình VITE_MAPBOX_TOKEN.
-      </p>
-    );
+  async function handleSearch(e) {
+    e.preventDefault();
+    const trimmed = query.trim();
+    if (!trimmed) return;
+    setSearching(true);
+    setSearchError("");
+    try {
+      const res = await fetch(
+        `https://nominatim.openstreetmap.org/search?format=json&limit=5&q=${encodeURIComponent(trimmed)}`
+      );
+      if (!res.ok) throw new Error("Không tìm được địa điểm");
+      const data = await res.json();
+      setResults(data);
+      if (data.length === 0) {
+        setSearchError("Không tìm thấy địa điểm phù hợp.");
+      }
+    } catch {
+      setSearchError("Lỗi tìm kiếm địa điểm.");
+    } finally {
+      setSearching(false);
+    }
+  }
+
+  function handleSelectResult(item) {
+    const lng = Number(item.lon);
+    const lat = Number(item.lat);
+    if (Number.isNaN(lng) || Number.isNaN(lat)) return;
+    markerRef.current?.setLngLat([lng, lat]);
+    mapRef.current?.flyTo({ center: [lng, lat], zoom: 14 });
+    callbackRef.current?.({ lng, lat });
+    setResults([]);
+    setQuery(item.display_name.split(",")[0]);
   }
 
   return (
-    <div
-      ref={containerRef}
-      className="map-container"
-      aria-label="Bản đồ chọn vị trí"
-    />
+    <div className="map-view-wrap">
+      {!token && (
+        <div className="map-search-wrap">
+          <form className="map-search-form" onSubmit={handleSearch}>
+            <input
+              type="text"
+              className="map-search-input"
+              placeholder="Tìm địa điểm... (VD: Chợ Bến Thành, TP.HCM)"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              aria-label="Tìm địa điểm"
+            />
+            <button
+              type="submit"
+              className="map-search-btn"
+              disabled={searching || !query.trim()}
+            >
+              {searching ? "Đang tìm..." : "Tìm"}
+            </button>
+          </form>
+          {searchError && <p className="form-error">{searchError}</p>}
+          {results.length > 0 && (
+            <ul className="map-search-results">
+              {results.map((item) => (
+                <li key={item.place_id}>
+                  <button
+                    type="button"
+                    className="map-search-item"
+                    onClick={() => handleSelectResult(item)}
+                  >
+                    {item.display_name}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+
+      <div
+        ref={containerRef}
+        className="map-container"
+        aria-label="Bản đồ chọn vị trí"
+      />
+    </div>
   );
 }
 

@@ -1845,3 +1845,85 @@ button.comment-toggle-btn--active {
     height: 280px;
   }
 }
+
+/* Free MapLibre / Nominatim search bar */
+.map-view-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.map-search-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.map-search-form {
+  display: flex;
+  gap: 8px;
+}
+
+.map-search-input {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 12px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #0f172a;
+  font-family: inherit;
+  font-size: 0.88rem;
+}
+
+.map-search-input:focus {
+  outline: none;
+  border-color: #2563eb;
+  background: #ffffff;
+}
+
+.map-search-btn {
+  padding: 9px 16px;
+  border-radius: 8px;
+  border: 0;
+  background: #2563eb;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.map-search-btn:disabled {
+  background: #94a3b8;
+  cursor: not-allowed;
+}
+
+.map-search-results {
+  list-style: none;
+  margin: 0;
+  padding: 4px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+.map-search-item {
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #1e293b;
+  text-align: left;
+  font-family: inherit;
+  font-size: 0.84rem;
+  cursor: pointer;
+}
+
+.map-search-item:hover {
+  background: #eff6ff;
+  color: #1d4ed8;
+}
