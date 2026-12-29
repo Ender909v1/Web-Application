@@ -248,7 +248,11 @@ function MapView({ onLocationChange }) {
                 if (e.key === "Enter") {
                   e.preventDefault();
                   e.stopPropagation();
-                  handleSearch();
+                  if (results.length > 0) {
+                    handleSelectResult(results[0]);
+                  } else {
+                    handleSearch();
+                  }
                 }
               }}
               aria-label="Tìm địa điểm"
