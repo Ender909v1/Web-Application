@@ -38,6 +38,7 @@ function MapView({ onLocationChange }) {
   const [results, setResults] = useState([]);
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState("");
+  const skipSuggestRef = useRef(false);
 
   useEffect(() => {
     callbackRef.current = onLocationChange;
@@ -127,14 +128,15 @@ function MapView({ onLocationChange }) {
     };
   }, [token]);
 
-  async function handleSearch() {
-    const trimmed = query.trim();
+  async function runSearch(searchText, signal) {
+    const trimmed = searchText.trim();
     if (!trimmed) return;
     setSearching(true);
     setSearchError("");
     try {
       const res = await fetch(
-        `https://nominatim.openstreetmap.org/search?format=json&limit=5&q=${encodeURIComponent(trimmed)}`
+        `https://nominatim.openstreetmap.org/search?format=json&limit=5&q=${encodeURIComponent(trimmed)}`,
+        { signal }
       );
       if (!res.ok) throw new Error("Không tìm được địa điểm");
       const data = await res.json();
@@ -142,21 +144,51 @@ function MapView({ onLocationChange }) {
       if (data.length === 0) {
         setSearchError("Không tìm thấy địa điểm phù hợp.");
       }
-    } catch {
-      setSearchError("Lỗi tìm kiếm địa điểm.");
+    } catch (err) {
+      if (err.name !== "AbortError") {
+        setSearchError("Lỗi tìm kiếm địa điểm.");
+      }
     } finally {
-      setSearching(false);
+      if (!signal?.aborted) {
+        setSearching(false);
+      }
     }
+  }
+
+  useEffect(() => {
+    if (token) return;
+    if (skipSuggestRef.current) {
+      skipSuggestRef.current = false;
+      return;
+    }
+    const trimmed = query.trim();
+    if (trimmed.length < 2) return;
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      runSearch(trimmed, controller.signal);
+    }, 400);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [query, token]);
+
+  function handleSearch() {
+    runSearch(query);
   }
 
   function handleSelectResult(item) {
     const lng = Number(item.lon);
     const lat = Number(item.lat);
     if (Number.isNaN(lng) || Number.isNaN(lat)) return;
+    skipSuggestRef.current = true;
     markerRef.current?.setLngLat([lng, lat]);
     mapRef.current?.flyTo({ center: [lng, lat], zoom: 14 });
     callbackRef.current?.({ lng, lat });
     setResults([]);
+    setSearchError("");
     setQuery(item.display_name.split(",")[0]);
   }
 
@@ -170,7 +202,15 @@ function MapView({ onLocationChange }) {
               className="map-search-input"
               placeholder="Tìm địa điểm... (VD: Chợ Bến Thành, TP.HCM)"
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => {
+                const val = e.target.value;
+                setQuery(val);
+                if (val.trim().length < 2) {
+                  setResults([]);
+                  setSearchError("");
+                  setSearching(false);
+                }
+              }}
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
                   e.preventDefault();
