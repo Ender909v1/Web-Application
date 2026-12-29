@@ -37,6 +37,26 @@ function shortPlaceName(displayName) {
     .join(", ");
 }
 
+function formatArcgisCandidate(cand, idx) {
+  const lat = cand.location?.y;
+  const lng = cand.location?.x;
+  if (typeof lat !== "number" || typeof lng !== "number") return null;
+  const attrs = cand.attributes || {};
+  const title = attrs.PlaceName || cand.address || "Địa điểm";
+  const subtitle = attrs.Place_addr || (cand.address !== title ? cand.address : "");
+  const shortLabel = attrs.PlaceName
+    ? [attrs.PlaceName, shortPlaceName(attrs.Place_addr)].filter(Boolean).slice(0, 2).join(" - ")
+    : shortPlaceName(cand.address) || title;
+  return {
+    id: `arc-${idx}-${lat.toFixed(5)}-${lng.toFixed(5)}`,
+    title,
+    subtitle,
+    shortLabel,
+    lat,
+    lng,
+  };
+}
+
 function formatPhotonFeature(feature, idx) {
   const props = feature.properties || {};
   const [lng, lat] = feature.geometry?.coordinates || [];
@@ -100,22 +120,38 @@ async function searchPlacesSmart(query, center, signal) {
     collected.push(item);
   }
 
-  // 1. Photon fuzzy POI & prefix autocomplete (accent-tolerant, biased near map center)
+  // 1. ArcGIS World Geocoder (strongest POI/school/mall/landmark matching in Vietnam, free, CORS-enabled)
   try {
-    const photonRes = await fetch(
-      `https://photon.komoot.io/api/?q=${encodeURIComponent(query)}&lat=${biasLat}&lon=${biasLng}&limit=6`,
+    const arcRes = await fetch(
+      `https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?f=json&SingleLine=${encodeURIComponent(query)}&location=${biasLng},${biasLat}&outFields=PlaceName,Place_addr&maxLocations=6`,
       { signal }
     );
-    if (photonRes.ok) {
-      const photonData = await photonRes.json();
-      (photonData.features || []).forEach((f, idx) => addItem(formatPhotonFeature(f, idx)));
+    if (arcRes.ok) {
+      const arcData = await arcRes.json();
+      (arcData.candidates || []).forEach((c, idx) => addItem(formatArcgisCandidate(c, idx)));
     }
   } catch (err) {
     if (err.name === "AbortError") throw err;
   }
 
-  // 2. Fallback / supplement with Nominatim if fewer than 3 hits (great for full addresses)
-  if (collected.length < 3) {
+  // 2. Photon fuzzy autocomplete supplement/fallback
+  if (collected.length < 4) {
+    try {
+      const photonRes = await fetch(
+        `https://photon.komoot.io/api/?q=${encodeURIComponent(query)}&lat=${biasLat}&lon=${biasLng}&limit=5`,
+        { signal }
+      );
+      if (photonRes.ok) {
+        const photonData = await photonRes.json();
+        (photonData.features || []).forEach((f, idx) => addItem(formatPhotonFeature(f, idx)));
+      }
+    } catch (err) {
+      if (err.name === "AbortError") throw err;
+    }
+  }
+
+  // 3. Nominatim fallback
+  if (collected.length < 2) {
     try {
       const nomRes = await fetch(
         `https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&accept-language=vi&limit=5&q=${encodeURIComponent(query)}`,
@@ -134,7 +170,24 @@ async function searchPlacesSmart(query, center, signal) {
 }
 
 async function reverseGeocode(lat, lng) {
-  // Try Photon reverse first for POI names, fallback to Nominatim Vietnamese address
+  try {
+    const res = await fetch(
+      `https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/reverseGeocode?f=json&location=${lng},${lat}`
+    );
+    if (res.ok) {
+      const data = await res.json();
+      const addr = data.address;
+      if (addr) {
+        const label = addr.PlaceName
+          ? [addr.PlaceName, addr.District || addr.City].filter(Boolean).join(", ")
+          : shortPlaceName(addr.LongLabel || addr.Match_addr);
+        if (label) return label;
+      }
+    }
+  } catch {
+    // Fallback below
+  }
+
   try {
     const res = await fetch(
       `https://photon.komoot.io/reverse?lat=${lat}&lon=${lng}&limit=1`
@@ -148,7 +201,7 @@ async function reverseGeocode(lat, lng) {
       }
     }
   } catch {
-    // Fallback to Nominatim below
+    // Fallback below
   }
 
   try {
