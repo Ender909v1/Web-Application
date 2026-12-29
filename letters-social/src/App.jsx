@@ -211,6 +211,7 @@ function App() {
           time: formatNowTime(row.created_at),
           content: row.content,
           imageUrl: row.image_url || null,
+          location: row.location || null,
           likes: (row.likes || 0) + likesList.length,
           liked: Boolean(likerKey && likesList.some((l) => l.liker_key === likerKey)),
           comments: (row.comments || [])
@@ -449,6 +450,7 @@ function App() {
           author_avatar_color: currentUser.avatarColor || "#2563eb",
           content,
           image_url: finalImageUrl,
+          location: location || null,
           likes: 0,
         })
         .select()
@@ -467,7 +469,7 @@ function App() {
         time: formatNowTime(inserted.created_at),
         content: inserted.content,
         imageUrl: inserted.image_url || null,
-        location: location || null,
+        location: inserted.location || location || null,
         likes: 0,
         liked: false,
         comments: [],

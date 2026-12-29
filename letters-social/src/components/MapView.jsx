@@ -27,6 +27,29 @@ const OSM_STYLE = {
   ],
 };
 
+function shortPlaceName(displayName) {
+  if (!displayName) return "";
+  return displayName
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .slice(0, 2)
+    .join(", ");
+}
+
+async function reverseGeocode(lat, lng) {
+  try {
+    const res = await fetch(
+      `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`
+    );
+    if (!res.ok) return "";
+    const data = await res.json();
+    return shortPlaceName(data.display_name);
+  } catch {
+    return "";
+  }
+}
+
 function MapView({ onLocationChange }) {
   const containerRef = useRef(null);
   const mapRef = useRef(null);
@@ -75,15 +98,20 @@ function MapView({ onLocationChange }) {
         const center = event.result?.center;
         if (!center) return;
         const [lng, lat] = center;
+        const name = shortPlaceName(event.result?.place_name || "");
         marker.setLngLat([lng, lat]);
-        callbackRef.current?.({ lng, lat });
+        callbackRef.current?.({ lng, lat, name });
       }
       geocoder.on("result", handleGeocoderResult);
 
-      function selectPoint(event) {
+      async function selectPoint(event) {
         const { lng, lat } = event.lngLat;
         marker.setLngLat([lng, lat]);
-        callbackRef.current?.({ lng, lat });
+        callbackRef.current?.({ lng, lat, name: "" });
+        const name = await reverseGeocode(lat, lng);
+        if (name) {
+          callbackRef.current?.({ lng, lat, name });
+        }
       }
       map.on("click", selectPoint);
 
@@ -112,10 +140,14 @@ function MapView({ onLocationChange }) {
       .addTo(map);
     markerRef.current = marker;
 
-    function selectPoint(event) {
+    async function selectPoint(event) {
       const { lng, lat } = event.lngLat;
       marker.setLngLat([lng, lat]);
-      callbackRef.current?.({ lng, lat });
+      callbackRef.current?.({ lng, lat, name: "" });
+      const name = await reverseGeocode(lat, lng);
+      if (name) {
+        callbackRef.current?.({ lng, lat, name });
+      }
     }
     map.on("click", selectPoint);
 
@@ -183,13 +215,14 @@ function MapView({ onLocationChange }) {
     const lng = Number(item.lon);
     const lat = Number(item.lat);
     if (Number.isNaN(lng) || Number.isNaN(lat)) return;
+    const name = shortPlaceName(item.display_name);
     skipSuggestRef.current = true;
     markerRef.current?.setLngLat([lng, lat]);
     mapRef.current?.flyTo({ center: [lng, lat], zoom: 14 });
-    callbackRef.current?.({ lng, lat });
+    callbackRef.current?.({ lng, lat, name });
     setResults([]);
     setSearchError("");
-    setQuery(item.display_name.split(",")[0]);
+    setQuery(name);
   }
 
   return (

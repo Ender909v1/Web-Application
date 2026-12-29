@@ -153,8 +153,14 @@ function PostCard({
       )}
 
       {post.location && (
-        <p className="post-location-tag">
-          Có vị trí đính kèm ({post.location.lat.toFixed(4)}, {post.location.lng.toFixed(4)})
+        <p
+          className="post-location-tag"
+          title={`${post.location.lat.toFixed(5)}, ${post.location.lng.toFixed(5)}`}
+        >
+          Có vị trí đính kèm (
+          {post.location.name ||
+            `${post.location.lat.toFixed(4)}, ${post.location.lng.toFixed(4)}`}
+          )
         </p>
       )}
 

@@ -155,7 +155,8 @@ function CreatePostModal({ currentUser, onCreatePost, onClose }) {
           {location && (
             <div className="attached-location-pill">
               <span>
-                Vị trí đã chọn: {location.lat.toFixed(5)}, {location.lng.toFixed(5)}
+                Vị trí đã chọn:{" "}
+                {location.name || `${location.lat.toFixed(5)}, ${location.lng.toFixed(5)}`}
               </span>
               <button
                 type="button"
@@ -174,7 +175,7 @@ function CreatePostModal({ currentUser, onCreatePost, onClose }) {
               </Suspense>
               <p className="map-coords-text">
                 {location
-                  ? `Đã chọn: ${location.lat.toFixed(5)}, ${location.lng.toFixed(5)}`
+                  ? `Đã chọn: ${location.name || `${location.lat.toFixed(5)}, ${location.lng.toFixed(5)}`}`
                   : "Nhấn vào bản đồ hoặc tìm địa điểm để gắn vị trí."}
               </p>
             </div>
