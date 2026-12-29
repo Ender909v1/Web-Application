@@ -1927,3 +1927,33 @@ button.comment-toggle-btn--active {
   background: #eff6ff;
   color: #1d4ed8;
 }
+
+/* In-modal location picker */
+.create-attach-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.location-toggle-btn {
+  font-family: inherit;
+}
+
+.location-toggle-btn--active {
+  background: #dbeafe;
+  border-color: #2563eb;
+}
+
+.modal-map-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+}
+
+.modal-map-box .map-container {
+  height: 240px;
+}

@@ -1,17 +1,15 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { TOPICS } from "../data/posts";
 
-function CreatePostModal({
-  currentUser,
-  attachedLocation,
-  onClearLocation,
-  onCreatePost,
-  onClose,
-}) {
+const MapView = lazy(() => import("./MapView"));
+
+function CreatePostModal({ currentUser, onCreatePost, onClose }) {
   const [content, setContent] = useState("");
   const [topic, setTopic] = useState(TOPICS[0]);
   const [imageFile, setImageFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState("");
+  const [showMap, setShowMap] = useState(false);
+  const [location, setLocation] = useState(null);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
@@ -80,7 +78,7 @@ function CreatePostModal({
         topic,
         imageFile,
         imageDataUrl: null,
-        location: attachedLocation || null,
+        location,
       });
       onClose();
     } catch {
@@ -93,7 +91,7 @@ function CreatePostModal({
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div
-        className="modal-card"
+        className={`modal-card ${showMap ? "modal-card--account" : ""}`}
         onClick={(e) => e.stopPropagation()}
         onPaste={handlePaste}
       >
@@ -107,21 +105,6 @@ function CreatePostModal({
         <p className="posting-as">
           Đăng với tư cách: <strong>{currentUser.displayName}</strong>
         </p>
-
-        {attachedLocation && (
-          <div className="attached-location-pill">
-            <span>
-              Vị trí đính kèm: {attachedLocation.lat.toFixed(5)}, {attachedLocation.lng.toFixed(5)}
-            </span>
-            <button
-              type="button"
-              className="clear-avatar-btn"
-              onClick={onClearLocation}
-            >
-              Bỏ vị trí
-            </button>
-          </div>
-        )}
 
         <form className="modal-form" onSubmit={handleSubmit}>
           <label className="field">
@@ -149,9 +132,9 @@ function CreatePostModal({
             />
           </label>
 
-          <div className="image-upload-group">
+          <div className="create-attach-row">
             <label className="upload-file-btn">
-              <span>+ Chọn ảnh từ thư mục máy (hoặc Ctrl + V dán ảnh)</span>
+              <span>+ Chọn ảnh từ máy</span>
               <input
                 type="file"
                 accept="image/*"
@@ -159,7 +142,43 @@ function CreatePostModal({
                 hidden
               />
             </label>
+
+            <button
+              type="button"
+              className={`upload-file-btn location-toggle-btn ${showMap ? "location-toggle-btn--active" : ""}`}
+              onClick={() => setShowMap((v) => !v)}
+            >
+              {showMap ? "Ẩn bản đồ" : "+ Chọn vị trí"}
+            </button>
           </div>
+
+          {location && (
+            <div className="attached-location-pill">
+              <span>
+                Vị trí đã chọn: {location.lat.toFixed(5)}, {location.lng.toFixed(5)}
+              </span>
+              <button
+                type="button"
+                className="clear-avatar-btn"
+                onClick={() => setLocation(null)}
+              >
+                Bỏ vị trí
+              </button>
+            </div>
+          )}
+
+          {showMap && (
+            <div className="modal-map-box">
+              <Suspense fallback={<p className="api-status">Đang tải bản đồ...</p>}>
+                <MapView onLocationChange={setLocation} />
+              </Suspense>
+              <p className="map-coords-text">
+                {location
+                  ? `Đã chọn: ${location.lat.toFixed(5)}, ${location.lng.toFixed(5)}`
+                  : "Nhấn vào bản đồ hoặc tìm địa điểm để gắn vị trí."}
+              </p>
+            </div>
+          )}
 
           {previewUrl && (
             <div className="image-preview-wrap">

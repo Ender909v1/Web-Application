@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import Header from "./components/Header";
 import NewsFeed from "./components/NewsFeed";
 import Footer from "./components/Footer";
@@ -8,7 +8,6 @@ import CreatePostModal from "./components/CreatePostModal";
 import AdminModal from "./components/AdminModal";
 import FeedbackModal from "./components/FeedbackModal";
 import UserProfileModal from "./components/UserProfileModal";
-const MapView = lazy(() => import("./components/MapView"));
 import { initialPosts, TOPICS } from "./data/posts";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
 import { getPosts, sendPost } from "./services/postService";
@@ -77,9 +76,6 @@ function App() {
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState("");
   const [showFeed, setShowFeed] = useState(true);
-  const [showMap, setShowMap] = useState(false);
-  const [selectedLocation, setSelectedLocation] = useState(null);
-  const [attachedLocation, setAttachedLocation] = useState(null);
   const [selectedTopic, setSelectedTopic] = useState("Tất cả");
   const [likedOnly, setLikedOnly] = useState(false);
   const [openModal, setOpenModal] = useState(null); // "auth" | "account" | "create" | "admin" | "feedback" | null
@@ -477,7 +473,6 @@ function App() {
         comments: [],
       };
       setDbPosts((prev) => [newPost, ...prev]);
-      setAttachedLocation(null);
       setShowFeed(true);
       setSelectedTopic("Tất cả");
       setLikedOnly(false);
@@ -731,14 +726,6 @@ function App() {
             >
               {reloadingApi ? "Đang tải API..." : "Tải lại từ API"}
             </button>
-
-            <button
-              type="button"
-              className="toolbar-btn"
-              onClick={() => setShowMap((v) => !v)}
-            >
-              {showMap ? "Ẩn bản đồ" : "Hiện bản đồ"}
-            </button>
           </div>
 
           <button
@@ -749,39 +736,6 @@ function App() {
             {openModal === "create" ? "Đóng biểu mẫu" : "+ Tạo bài viết"}
           </button>
         </div>
-
-        {showMap && (
-          <section className="map-panel">
-            <h2>Bản đồ cộng đồng Letters Social Mini</h2>
-            <Suspense fallback={<p className="api-status">Đang tải bản đồ...</p>}>
-              <MapView onLocationChange={setSelectedLocation} />
-            </Suspense>
-            <div className="map-coords-row">
-              {selectedLocation ? (
-                <>
-                  <p className="map-coords-text">
-                    Đã chọn: {selectedLocation.lat.toFixed(5)},{" "}
-                    {selectedLocation.lng.toFixed(5)}
-                  </p>
-                  <button
-                    type="button"
-                    className="toolbar-btn toolbar-btn--primary"
-                    onClick={() => {
-                      setAttachedLocation(selectedLocation);
-                      handleOpenCreatePost();
-                    }}
-                  >
-                    Sử dụng vị trí này cho bài đăng
-                  </button>
-                </>
-              ) : (
-                <p className="map-coords-text">
-                  Nhấn vào bản đồ để chọn vị trí.
-                </p>
-              )}
-            </div>
-          </section>
-        )}
 
         <div className="filter-bar">
           <div className="filter-controls">
@@ -915,8 +869,6 @@ function App() {
       {openModal === "create" && currentUser && (
         <CreatePostModal
           currentUser={currentUser}
-          attachedLocation={attachedLocation}
-          onClearLocation={() => setAttachedLocation(null)}
           onCreatePost={handleCreatePost}
           onClose={() => setOpenModal(null)}
         />
