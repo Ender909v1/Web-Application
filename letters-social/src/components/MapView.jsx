@@ -37,10 +37,123 @@ function shortPlaceName(displayName) {
     .join(", ");
 }
 
+function formatPhotonFeature(feature, idx) {
+  const props = feature.properties || {};
+  const [lng, lat] = feature.geometry?.coordinates || [];
+  if (typeof lng !== "number" || typeof lat !== "number") return null;
+
+  const streetLine = [props.housenumber, props.street].filter(Boolean).join(" ");
+  const title = props.name || streetLine || props.district || props.city || "Địa điểm";
+  const subtitleParts = [
+    props.name ? streetLine : "",
+    props.district,
+    props.city || props.county,
+    props.state && props.state !== props.city ? props.state : "",
+    props.country,
+  ].filter((part, i, arr) => Boolean(part) && part !== title && arr.indexOf(part) === i);
+
+  const shortLabel = [title, props.district || props.city]
+    .filter((part, i, arr) => Boolean(part) && arr.indexOf(part) === i)
+    .slice(0, 2)
+    .join(", ");
+
+  return {
+    id: `ph-${props.osm_type || "x"}-${props.osm_id || idx}-${lat.toFixed(5)}-${lng.toFixed(5)}`,
+    title,
+    subtitle: subtitleParts.join(", "),
+    shortLabel: shortLabel || title,
+    lat,
+    lng,
+  };
+}
+
+function formatNominatimItem(item) {
+  const lng = Number(item.lon);
+  const lat = Number(item.lat);
+  if (Number.isNaN(lng) || Number.isNaN(lat)) return null;
+  const parts = (item.display_name || "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const title = item.name || parts[0] || "Địa điểm";
+  const subtitle = parts.slice(parts[0] === title ? 1 : 0, 4).join(", ");
+  return {
+    id: `nom-${item.place_id}`,
+    title,
+    subtitle,
+    shortLabel: shortPlaceName(item.display_name) || title,
+    lat,
+    lng,
+  };
+}
+
+async function searchPlacesSmart(query, center, signal) {
+  const [biasLng, biasLat] = center || HCM;
+  const collected = [];
+  const seen = new Set();
+
+  function addItem(item) {
+    if (!item) return;
+    const key = `${item.title.toLowerCase()}|${item.lat.toFixed(3)}|${item.lng.toFixed(3)}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    collected.push(item);
+  }
+
+  // 1. Photon fuzzy POI & prefix autocomplete (accent-tolerant, biased near map center)
+  try {
+    const photonRes = await fetch(
+      `https://photon.komoot.io/api/?q=${encodeURIComponent(query)}&lat=${biasLat}&lon=${biasLng}&limit=6`,
+      { signal }
+    );
+    if (photonRes.ok) {
+      const photonData = await photonRes.json();
+      (photonData.features || []).forEach((f, idx) => addItem(formatPhotonFeature(f, idx)));
+    }
+  } catch (err) {
+    if (err.name === "AbortError") throw err;
+  }
+
+  // 2. Fallback / supplement with Nominatim if fewer than 3 hits (great for full addresses)
+  if (collected.length < 3) {
+    try {
+      const nomRes = await fetch(
+        `https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&accept-language=vi&limit=5&q=${encodeURIComponent(query)}`,
+        { signal }
+      );
+      if (nomRes.ok) {
+        const nomData = await nomRes.json();
+        (nomData || []).forEach((item) => addItem(formatNominatimItem(item)));
+      }
+    } catch (err) {
+      if (err.name === "AbortError") throw err;
+    }
+  }
+
+  return collected.slice(0, 6);
+}
+
 async function reverseGeocode(lat, lng) {
+  // Try Photon reverse first for POI names, fallback to Nominatim Vietnamese address
   try {
     const res = await fetch(
-      `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`
+      `https://photon.komoot.io/reverse?lat=${lat}&lon=${lng}&limit=1`
+    );
+    if (res.ok) {
+      const data = await res.json();
+      const first = data.features?.[0];
+      if (first) {
+        const formatted = formatPhotonFeature(first, 0);
+        if (formatted?.shortLabel) return formatted.shortLabel;
+      }
+    }
+  } catch {
+    // Fallback to Nominatim below
+  }
+
+  try {
+    const res = await fetch(
+      `https://nominatim.openstreetmap.org/reverse?format=json&accept-language=vi&lat=${lat}&lon=${lng}`
     );
     if (!res.ok) return "";
     const data = await res.json();
@@ -60,6 +173,7 @@ function MapView({ onLocationChange }) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState([]);
   const [searching, setSearching] = useState(false);
+  const [locating, setLocating] = useState(false);
   const [searchError, setSearchError] = useState("");
   const skipSuggestRef = useRef(false);
 
@@ -125,7 +239,6 @@ function MapView({ onLocationChange }) {
       };
     }
 
-    // Free fallback: MapLibre GL + OpenStreetMap tiles (no token required)
     const map = new maplibregl.Map({
       container: containerRef.current,
       style: OSM_STYLE,
@@ -166,14 +279,11 @@ function MapView({ onLocationChange }) {
     setSearching(true);
     setSearchError("");
     try {
-      const res = await fetch(
-        `https://nominatim.openstreetmap.org/search?format=json&limit=5&q=${encodeURIComponent(trimmed)}`,
-        { signal }
-      );
-      if (!res.ok) throw new Error("Không tìm được địa điểm");
-      const data = await res.json();
-      setResults(data);
-      if (data.length === 0) {
+      const centerObj = mapRef.current?.getCenter?.();
+      const center = centerObj ? [centerObj.lng, centerObj.lat] : HCM;
+      const items = await searchPlacesSmart(trimmed, center, signal);
+      setResults(items);
+      if (items.length === 0) {
         setSearchError("Không tìm thấy địa điểm phù hợp.");
       }
     } catch (err) {
@@ -199,7 +309,7 @@ function MapView({ onLocationChange }) {
     const controller = new AbortController();
     const timer = setTimeout(() => {
       runSearch(trimmed, controller.signal);
-    }, 400);
+    }, 250);
 
     return () => {
       clearTimeout(timer);
@@ -212,17 +322,43 @@ function MapView({ onLocationChange }) {
   }
 
   function handleSelectResult(item) {
-    const lng = Number(item.lon);
-    const lat = Number(item.lat);
-    if (Number.isNaN(lng) || Number.isNaN(lat)) return;
-    const name = shortPlaceName(item.display_name);
     skipSuggestRef.current = true;
-    markerRef.current?.setLngLat([lng, lat]);
-    mapRef.current?.flyTo({ center: [lng, lat], zoom: 14 });
-    callbackRef.current?.({ lng, lat, name });
+    markerRef.current?.setLngLat([item.lng, item.lat]);
+    mapRef.current?.flyTo({ center: [item.lng, item.lat], zoom: 15 });
+    callbackRef.current?.({ lng: item.lng, lat: item.lat, name: item.shortLabel });
     setResults([]);
     setSearchError("");
-    setQuery(name);
+    setQuery(item.shortLabel);
+  }
+
+  function handleUseMyLocation() {
+    if (!navigator.geolocation) {
+      setSearchError("Trình duyệt không hỗ trợ định vị.");
+      return;
+    }
+    setLocating(true);
+    setSearchError("");
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const lat = pos.coords.latitude;
+        const lng = pos.coords.longitude;
+        markerRef.current?.setLngLat([lng, lat]);
+        mapRef.current?.flyTo({ center: [lng, lat], zoom: 15 });
+        callbackRef.current?.({ lng, lat, name: "" });
+        const name = await reverseGeocode(lat, lng);
+        if (name) {
+          skipSuggestRef.current = true;
+          setQuery(name);
+          callbackRef.current?.({ lng, lat, name });
+        }
+        setLocating(false);
+      },
+      () => {
+        setSearchError("Không lấy được vị trí hiện tại.");
+        setLocating(false);
+      },
+      { enableHighAccuracy: true, timeout: 8000 }
+    );
   }
 
   return (
@@ -233,7 +369,7 @@ function MapView({ onLocationChange }) {
             <input
               type="text"
               className="map-search-input"
-              placeholder="Tìm địa điểm... (VD: Chợ Bến Thành, TP.HCM)"
+              placeholder="Gõ tên quán, trường, địa điểm... (VD: Landmark 81, Ben Thanh)"
               value={query}
               onChange={(e) => {
                 const val = e.target.value;
@@ -263,20 +399,32 @@ function MapView({ onLocationChange }) {
               onClick={handleSearch}
               disabled={searching || !query.trim()}
             >
-              {searching ? "Đang tìm..." : "Tìm"}
+              {searching ? "..." : "Tìm"}
+            </button>
+            <button
+              type="button"
+              className="map-gps-btn"
+              onClick={handleUseMyLocation}
+              disabled={locating}
+              title="Dùng vị trí hiện tại của tôi"
+            >
+              {locating ? "..." : "GPS"}
             </button>
           </div>
           {searchError && <p className="form-error">{searchError}</p>}
           {results.length > 0 && (
             <ul className="map-search-results">
               {results.map((item) => (
-                <li key={item.place_id}>
+                <li key={item.id}>
                   <button
                     type="button"
                     className="map-search-item"
                     onClick={() => handleSelectResult(item)}
                   >
-                    {item.display_name}
+                    <strong className="map-search-item-title">{item.title}</strong>
+                    {item.subtitle && (
+                      <small className="map-search-item-sub">{item.subtitle}</small>
+                    )}
                   </button>
                 </li>
               ))}
