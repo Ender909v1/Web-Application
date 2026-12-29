@@ -153,15 +153,18 @@ function PostCard({
       )}
 
       {post.location && (
-        <p
+        <a
+          href={`https://www.google.com/maps/search/?api=1&query=${post.location.lat},${post.location.lng}`}
+          target="_blank"
+          rel="noopener noreferrer"
           className="post-location-tag"
-          title={`${post.location.lat.toFixed(5)}, ${post.location.lng.toFixed(5)}`}
+          title={`Mở Google Maps (${post.location.lat.toFixed(5)}, ${post.location.lng.toFixed(5)})`}
         >
           Có vị trí đính kèm (
           {post.location.name ||
             `${post.location.lat.toFixed(4)}, ${post.location.lng.toFixed(4)}`}
-          )
-        </p>
+          ) ↗
+        </a>
       )}
 
       <div className="post-actions">

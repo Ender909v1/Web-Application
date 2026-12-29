@@ -135,6 +135,20 @@ function UserProfileModal({ target, posts, onViewImage, onClose }) {
                   {post.content && (
                     <p className="profile-wall-post-text">{post.content}</p>
                   )}
+                  {post.location && (
+                    <a
+                      href={`https://www.google.com/maps/search/?api=1&query=${post.location.lat},${post.location.lng}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="post-location-tag"
+                      title={`Mở Google Maps (${post.location.lat.toFixed(5)}, ${post.location.lng.toFixed(5)})`}
+                    >
+                      Có vị trí đính kèm (
+                      {post.location.name ||
+                        `${post.location.lat.toFixed(4)}, ${post.location.lng.toFixed(4)}`}
+                      ) ↗
+                    </a>
+                  )}
                   {post.imageUrl && (
                     <button
                       type="button"
