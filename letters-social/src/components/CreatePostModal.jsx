@@ -1,7 +1,13 @@
 import { useState } from "react";
 import { TOPICS } from "../data/posts";
 
-function CreatePostModal({ currentUser, onCreatePost, onClose }) {
+function CreatePostModal({
+  currentUser,
+  attachedLocation,
+  onClearLocation,
+  onCreatePost,
+  onClose,
+}) {
   const [content, setContent] = useState("");
   const [topic, setTopic] = useState(TOPICS[0]);
   const [imageFile, setImageFile] = useState(null);
@@ -74,6 +80,7 @@ function CreatePostModal({ currentUser, onCreatePost, onClose }) {
         topic,
         imageFile,
         imageDataUrl: null,
+        location: attachedLocation || null,
       });
       onClose();
     } catch {
@@ -100,6 +107,21 @@ function CreatePostModal({ currentUser, onCreatePost, onClose }) {
         <p className="posting-as">
           Đăng với tư cách: <strong>{currentUser.displayName}</strong>
         </p>
+
+        {attachedLocation && (
+          <div className="attached-location-pill">
+            <span>
+              Vị trí đính kèm: {attachedLocation.lat.toFixed(5)}, {attachedLocation.lng.toFixed(5)}
+            </span>
+            <button
+              type="button"
+              className="clear-avatar-btn"
+              onClick={onClearLocation}
+            >
+              Bỏ vị trí
+            </button>
+          </div>
+        )}
 
         <form className="modal-form" onSubmit={handleSubmit}>
           <label className="field">

@@ -152,6 +152,12 @@ function PostCard({
         </button>
       )}
 
+      {post.location && (
+        <p className="post-location-tag">
+          Có vị trí đính kèm ({post.location.lat.toFixed(4)}, {post.location.lng.toFixed(4)})
+        </p>
+      )}
+
       <div className="post-actions">
         <div className="post-stats">
           <span className="like-count">
