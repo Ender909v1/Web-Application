@@ -127,8 +127,7 @@ function MapView({ onLocationChange }) {
     };
   }, [token]);
 
-  async function handleSearch(e) {
-    e.preventDefault();
+  async function handleSearch() {
     const trimmed = query.trim();
     if (!trimmed) return;
     setSearching(true);
@@ -165,23 +164,31 @@ function MapView({ onLocationChange }) {
     <div className="map-view-wrap">
       {!token && (
         <div className="map-search-wrap">
-          <form className="map-search-form" onSubmit={handleSearch}>
+          <div className="map-search-form">
             <input
               type="text"
               className="map-search-input"
               placeholder="Tìm địa điểm... (VD: Chợ Bến Thành, TP.HCM)"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  handleSearch();
+                }
+              }}
               aria-label="Tìm địa điểm"
             />
             <button
-              type="submit"
+              type="button"
               className="map-search-btn"
+              onClick={handleSearch}
               disabled={searching || !query.trim()}
             >
               {searching ? "Đang tìm..." : "Tìm"}
             </button>
-          </form>
+          </div>
           {searchError && <p className="form-error">{searchError}</p>}
           {results.length > 0 && (
             <ul className="map-search-results">
