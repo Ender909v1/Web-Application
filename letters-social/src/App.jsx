@@ -9,6 +9,7 @@ import AdminModal from "./components/AdminModal";
 import FeedbackModal from "./components/FeedbackModal";
 import UserProfileModal from "./components/UserProfileModal";
 import LeftSidebar from "./components/LeftSidebar";
+import MobileBottomNav from "./components/MobileBottomNav";
 import FriendsSidebar from "./components/FriendsSidebar";
 import NotificationsView from "./components/NotificationsView";
 import PeopleView from "./components/PeopleView";
@@ -130,6 +131,7 @@ function App() {
   const [peopleSubTab, setPeopleSubTab] = useState("all"); // "all" | "incoming" | "outgoing"
   const [highlightTarget, setHighlightTarget] = useState(null); // { postId, openComments } | null
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [mobileFriendsOpen, setMobileFriendsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [showFeed, setShowFeed] = useState(true);
   const [selectedTopic, setSelectedTopic] = useState("Tất cả");
@@ -307,6 +309,80 @@ function App() {
     document.documentElement.dataset.fontSize = settings.textSize || "md";
     writeJson(STORAGE_SETTINGS_KEY, settings);
   }, [settings]);
+
+  // Mobile edge-swipe gestures & Escape / scroll-lock for left/right drawers
+  useEffect(() => {
+    if (!mobileNavOpen && !mobileFriendsOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    function handleKeyDown(e) {
+      if (e.key === "Escape") {
+        setMobileNavOpen(false);
+        setMobileFriendsOpen(false);
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [mobileNavOpen, mobileFriendsOpen]);
+
+  useEffect(() => {
+    let startX = 0;
+    let startY = 0;
+    let tracking = false;
+
+    function handleTouchStart(e) {
+      if (e.touches.length !== 1) return;
+      if (openModal || viewingProfile || viewingImage || activeChatUser) return;
+      const target = e.target;
+      if (
+        target instanceof Element &&
+        target.closest(".map-container, .search-poster-chips, input, textarea, select")
+      ) {
+        return;
+      }
+      startX = e.touches[0].clientX;
+      startY = e.touches[0].clientY;
+      tracking = true;
+    }
+
+    function handleTouchEnd(e) {
+      if (!tracking || e.changedTouches.length !== 1) return;
+      tracking = false;
+      const dx = e.changedTouches[0].clientX - startX;
+      const dy = e.changedTouches[0].clientY - startY;
+      if (Math.abs(dx) < 56 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+
+      const vw = window.innerWidth;
+      if (mobileNavOpen && dx < -56) {
+        setMobileNavOpen(false);
+      } else if (mobileFriendsOpen && dx > 56) {
+        setMobileFriendsOpen(false);
+      } else if (!mobileNavOpen && !mobileFriendsOpen) {
+        if (vw <= 820 && startX <= 32 && dx > 56) {
+          setMobileNavOpen(true);
+        } else if (vw <= 960 && startX >= vw - 32 && dx < -56) {
+          setMobileFriendsOpen(true);
+        }
+      }
+    }
+
+    window.addEventListener("touchstart", handleTouchStart, { passive: true });
+    window.addEventListener("touchend", handleTouchEnd, { passive: true });
+    return () => {
+      window.removeEventListener("touchstart", handleTouchStart);
+      window.removeEventListener("touchend", handleTouchEnd);
+    };
+  }, [
+    mobileNavOpen,
+    mobileFriendsOpen,
+    openModal,
+    viewingProfile,
+    viewingImage,
+    activeChatUser,
+  ]);
 
   function rememberProfile(profile) {
     if (!profile?.email) return;
@@ -1365,6 +1441,7 @@ function App() {
     <>
       <Header
         currentUser={currentUser}
+        friendsCount={acceptedFriends.length}
         onOpenAuth={() => {
           setAuthNotice("");
           setPendingModal(null);
@@ -1374,12 +1451,20 @@ function App() {
         onOpenCreatePost={handleOpenCreatePost}
         onOpenAdmin={() => setOpenModal("admin")}
         onOpenFeedback={handleOpenFeedback}
+        onOpenFriends={() => {
+          setMobileNavOpen(false);
+          setMobileFriendsOpen((prev) => !prev);
+        }}
       />
 
       <div className="social-layout">
         <LeftSidebar
           activeTab={activeTab}
-          onSelectTab={setActiveTab}
+          onSelectTab={(tab) => {
+            setActiveTab(tab);
+            setMobileNavOpen(false);
+            setMobileFriendsOpen(false);
+          }}
           unreadNotificationsCount={unreadNotificationsCount}
           pendingRequestsCount={pendingIncomingCount}
           mobileOpen={mobileNavOpen}
@@ -1387,15 +1472,6 @@ function App() {
         />
 
         <main className="page center-column">
-          <div className="mobile-tab-bar">
-            <button
-              type="button"
-              className="toolbar-btn"
-              onClick={() => setMobileNavOpen(true)}
-            >
-              ☰ Mục ({activeTab})
-            </button>
-          </div>
 
           {activeTab === "notifications" && (
             <NotificationsView
@@ -1715,6 +1791,8 @@ function App() {
           currentUser={currentUser}
           friends={acceptedFriends}
           activeChatUserId={activeChatUser?.id || null}
+          mobileOpen={mobileFriendsOpen}
+          onCloseMobile={() => setMobileFriendsOpen(false)}
           onOpenChat={(peer) => setActiveChatUser(peer)}
           onOpenPeople={() => {
             setPeopleSubTab("all");
@@ -1723,6 +1801,23 @@ function App() {
           onOpenAuth={() => requireAuth("Đăng nhập để xem danh sách bạn bè.")}
         />
       </div>
+
+      <MobileBottomNav
+        activeTab={activeTab}
+        unreadNotificationsCount={unreadNotificationsCount}
+        pendingRequestsCount={pendingIncomingCount}
+        drawerOpen={mobileNavOpen}
+        onSelectTab={(tab) => {
+          setActiveTab(tab);
+          setMobileNavOpen(false);
+          setMobileFriendsOpen(false);
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }}
+        onToggleDrawer={() => {
+          setMobileFriendsOpen(false);
+          setMobileNavOpen((prev) => !prev);
+        }}
+      />
 
       <Footer />
 

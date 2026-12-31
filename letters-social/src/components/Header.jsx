@@ -9,11 +9,13 @@ function getInitials(name) {
 
 function Header({
   currentUser,
+  friendsCount = 0,
   onOpenAuth,
   onOpenAccount,
   onOpenCreatePost,
   onOpenAdmin,
   onOpenFeedback,
+  onOpenFriends,
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -128,18 +130,45 @@ function Header({
             )}
           </nav>
 
-          <button
-            type="button"
-            className={`header-menu-toggle${menuOpen ? " header-menu-toggle--open" : ""}`}
-            onClick={() => setMenuOpen((prev) => !prev)}
-            aria-label={menuOpen ? "Đóng menu" : "Mở menu"}
-            aria-expanded={menuOpen}
-            aria-controls="header-mobile-menu"
-          >
-            <span className="hamburger-line" />
-            <span className="hamburger-line" />
-            <span className="hamburger-line" />
-          </button>
+          <div className="header-mobile-controls">
+            {onOpenFriends && (
+              <button
+                type="button"
+                className="header-friends-toggle"
+                onClick={() => {
+                  setMenuOpen(false);
+                  onOpenFriends();
+                }}
+                aria-label="Mở danh sách bạn bè"
+                title="Bạn bè"
+              >
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                  <circle cx="9" cy="7" r="4" />
+                  <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                  <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                </svg>
+                {friendsCount > 0 && (
+                  <span className="header-friends-badge">
+                    {friendsCount > 99 ? "99+" : friendsCount}
+                  </span>
+                )}
+              </button>
+            )}
+
+            <button
+              type="button"
+              className={`header-menu-toggle${menuOpen ? " header-menu-toggle--open" : ""}`}
+              onClick={() => setMenuOpen((prev) => !prev)}
+              aria-label={menuOpen ? "Đóng menu" : "Mở menu"}
+              aria-expanded={menuOpen}
+              aria-controls="header-mobile-menu"
+            >
+              <span className="hamburger-line" />
+              <span className="hamburger-line" />
+              <span className="hamburger-line" />
+            </button>
+          </div>
         </div>
 
         {menuOpen && (
