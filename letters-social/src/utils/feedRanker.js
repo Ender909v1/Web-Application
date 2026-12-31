@@ -3,9 +3,13 @@ import { normalizePostMedia } from "./postFormat";
 /**
  * Ranks posts for the Home feed using recency decay, engagement popularity,
  * friend/follow relevance, topic affinity, and author diversity so Home surfaces
- * fresh, popular, and relevant posts rather than dumping every followed post.
+ * fresh, popular, and relevant posts first, while preserving overflow posts
+ * so small feeds automatically show all posts and larger feeds can expand them.
  */
-export function rankHomePosts(posts, { currentUserId, friendIds, followingIds, nowMs }) {
+export function rankHomeFeed(
+  posts,
+  { currentUserId, friendIds, followingIds, nowMs }
+) {
   const now = typeof nowMs === "number" ? nowMs : 0;
 
   // Build topic affinity from posts the user has liked
@@ -51,16 +55,25 @@ export function rankHomePosts(posts, { currentUserId, friendIds, followingIds, n
 
   scored.sort((a, b) => b.score - a.score);
 
-  // Author diversity cap on Home: show at most 2 posts per author in the top curated slice
+  // Author diversity cap for top curated slice (at most 2 posts per author first)
   const authorCounts = new Map();
   const curated = [];
+  const overflow = [];
   for (const entry of scored) {
     const authorKey = entry.post.userId || entry.post.author || "unknown";
     const count = authorCounts.get(authorKey) || 0;
-    if (count >= 2) continue;
-    authorCounts.set(authorKey, count + 1);
-    curated.push(entry.post);
+    if (count < 2) {
+      authorCounts.set(authorKey, count + 1);
+      curated.push(entry.post);
+    } else {
+      overflow.push(entry.post);
+    }
   }
 
-  return curated;
+  return { curated, overflow };
+}
+
+export function rankHomePosts(posts, options) {
+  const { curated, overflow } = rankHomeFeed(posts, options);
+  return curated.length < 20 ? [...curated, ...overflow] : curated;
 }

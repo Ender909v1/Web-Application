@@ -22,7 +22,7 @@ import {
   canUseFeedback,
   validateFeedbackSubmission,
 } from "./utils/feedbackPolicy";
-import { rankHomePosts } from "./utils/feedRanker";
+import { rankHomeFeed } from "./utils/feedRanker";
 
 const STORAGE_SAVED_EMAILS_KEY = "letters_social_saved_profiles_v1";
 const STORAGE_SETTINGS_KEY = "letters_social_settings_v1";
@@ -134,6 +134,7 @@ function App() {
   const [mobileFriendsOpen, setMobileFriendsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [showFeed, setShowFeed] = useState(true);
+  const [showAllHomePosts, setShowAllHomePosts] = useState(false);
   const [selectedTopic, setSelectedTopic] = useState("Tất cả");
   const [likedOnly, setLikedOnly] = useState(false);
 
@@ -190,9 +191,9 @@ function App() {
     [posts]
   );
 
-  const homeRankedPosts = useMemo(
+  const homeFeedBuckets = useMemo(
     () =>
-      rankHomePosts(posts, {
+      rankHomeFeed(posts, {
         currentUserId: currentUser?.id || null,
         friendIds,
         followingIds,
@@ -258,13 +259,31 @@ function App() {
     );
   }, [allPosters, searchQuery]);
 
+  const homeFiltered = useMemo(() => {
+    const matchesHomeFilter = (post) =>
+      (selectedTopic === "Tất cả" || post.topic === selectedTopic) &&
+      (!likedOnly || post.liked);
+
+    const curated = homeFeedBuckets.curated.filter(matchesHomeFilter);
+    const overflow = homeFeedBuckets.overflow.filter(matchesHomeFilter);
+    const autoExpand = curated.length < 20;
+
+    if (autoExpand || showAllHomePosts) {
+      return {
+        posts: [...curated, ...overflow],
+        remainingCount: 0,
+      };
+    }
+
+    return {
+      posts: curated,
+      remainingCount: overflow.length,
+    };
+  }, [homeFeedBuckets, selectedTopic, likedOnly, showAllHomePosts]);
+
   const displayedPosts = useMemo(() => {
     if (activeTab === "home") {
-      return homeRankedPosts.filter(
-        (post) =>
-          (selectedTopic === "Tất cả" || post.topic === selectedTopic) &&
-          (!likedOnly || post.liked)
-      );
+      return homeFiltered.posts;
     }
     if (activeTab === "search") {
       const qNorm = normalizeSearchText(searchQuery.trim());
@@ -290,10 +309,9 @@ function App() {
     return [];
   }, [
     activeTab,
-    homeRankedPosts,
+    homeFiltered.posts,
     chronologicalPosts,
     selectedTopic,
-    likedOnly,
     searchQuery,
     followingIds,
   ]);
@@ -1771,17 +1789,30 @@ function App() {
               )}
 
               {showFeed && (
-                <NewsFeed
-                  posts={displayedPosts}
-                  currentUser={currentUser}
-                  highlightedPostId={highlightTarget?.postId ?? null}
-                  autoOpenComments={Boolean(highlightTarget?.openComments)}
-                  onLike={handleLike}
-                  onAddComment={handleAddComment}
-                  onRequireAuth={() => requireAuth("Đăng nhập hoặc đăng ký để bình luận.")}
-                  onViewProfile={(target) => setViewingProfile(target)}
-                  onViewImage={(url) => setViewingImage(url)}
-                />
+                <>
+                  <NewsFeed
+                    posts={displayedPosts}
+                    currentUser={currentUser}
+                    highlightedPostId={highlightTarget?.postId ?? null}
+                    autoOpenComments={Boolean(highlightTarget?.openComments)}
+                    onLike={handleLike}
+                    onAddComment={handleAddComment}
+                    onRequireAuth={() => requireAuth("Đăng nhập hoặc đăng ký để bình luận.")}
+                    onViewProfile={(target) => setViewingProfile(target)}
+                    onViewImage={(url) => setViewingImage(url)}
+                  />
+                  {activeTab === "home" && homeFiltered.remainingCount > 0 && (
+                    <div className="home-load-more-wrap">
+                      <button
+                        type="button"
+                        className="toolbar-btn home-load-more-btn"
+                        onClick={() => setShowAllHomePosts(true)}
+                      >
+                        Xem thêm bài viết khác (+{homeFiltered.remainingCount})
+                      </button>
+                    </div>
+                  )}
+                </>
               )}
             </>
           )}
