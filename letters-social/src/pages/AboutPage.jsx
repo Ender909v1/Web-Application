@@ -4,7 +4,7 @@ const DEV_INFO = {
   name: "Ender909",
   handle: "@Ender909v1",
   avatarUrl: "https://avatars.githubusercontent.com/u/136669118?v=4",
-  role: "Nhà phát triển · Sinh viên ngành Lập trình Web",
+  role: "Nhà phát triển · Sinh viên ngành Công nghệ thông tin",
   className: "CD25CT5",
   subject: "Ứng dụng web - CD25CT.N3",
   country: "Việt Nam",
