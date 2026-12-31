@@ -3553,3 +3553,140 @@ html[data-theme="dark"] .setting-row {
     cursor: pointer;
   }
 }
+
+/* Upgraded Admin Dashboard & Chat Inspector */
+.modal-card--admin {
+  max-width: 820px;
+}
+
+.admin-search-input {
+  width: 100%;
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #0f172a;
+  font-family: inherit;
+  font-size: 0.86rem;
+}
+
+.admin-overview-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.admin-topic-summary {
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+}
+
+.admin-topic-pills {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.admin-conv-btn {
+  width: 100%;
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.admin-conv-btn:hover {
+  border-color: #93c5fd;
+  background: #eff6ff;
+}
+
+.admin-conv-avatars {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.admin-mini-avatar {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #ffffff;
+}
+
+.admin-mini-avatar--second {
+  margin-left: -10px;
+}
+
+.admin-chat-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.admin-chat-detail-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.admin-chat-detail-head small {
+  margin-left: auto;
+  color: #64748b;
+  font-size: 0.8rem;
+}
+
+.admin-chat-transcript {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 52vh;
+  overflow-y: auto;
+}
+
+.admin-msg-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+}
+
+.admin-msg-row--a {
+  border-left: 3px solid #2563eb;
+}
+
+.admin-msg-row--b {
+  border-left: 3px solid #7c3aed;
+}
+
+.admin-msg-body {
+  flex: 1;
+  min-width: 0;
+}
+
+html[data-theme="dark"] .admin-search-input,
+html[data-theme="dark"] .admin-topic-summary,
+html[data-theme="dark"] .admin-msg-row {
+  background: #1f2937;
+  border-color: #374151;
+  color: #f1f5f9;
+}
+
+html[data-theme="dark"] .admin-conv-btn:hover {
+  background: rgba(37, 99, 235, 0.2);
+  border-color: #2563eb;
+}
