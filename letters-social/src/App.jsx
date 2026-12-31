@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
+import { Link, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import Header from "./components/Header";
+import Navigation from "./components/Navigation";
 import NewsFeed from "./components/NewsFeed";
 import Footer from "./components/Footer";
 import AuthModal from "./components/AuthModal";
@@ -15,14 +17,31 @@ import NotificationsView from "./components/NotificationsView";
 import PeopleView from "./components/PeopleView";
 import SettingsView from "./components/SettingsView";
 import ChatBox from "./components/ChatBox";
+import HomePage from "./pages/HomePage";
+import CreatePostPage from "./pages/CreatePostPage";
+import MapPage from "./pages/MapPage";
+import ProfilePage from "./pages/ProfilePage";
+import AboutPage from "./pages/AboutPage";
+import HelpPage from "./pages/HelpPage";
 import { initialPosts, TOPICS } from "./data/posts";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
 import { getPosts, sendPost } from "./services/postService";
 import {
+  canShowFeedbackButton,
   canUseFeedback,
   validateFeedbackSubmission,
 } from "./utils/feedbackPolicy";
 import { rankHomeFeed } from "./utils/feedRanker";
+
+const TAB_PATHS = {
+  home: "/",
+  search: "/search",
+  notifications: "/notifications",
+  people: "/people",
+  liked: "/liked",
+  followed: "/followed",
+  settings: "/settings",
+};
 
 const STORAGE_SAVED_EMAILS_KEY = "letters_social_saved_profiles_v1";
 const STORAGE_SETTINGS_KEY = "letters_social_settings_v1";
@@ -105,6 +124,31 @@ async function uploadImageToStorage(file, folder) {
 }
 
 function App() {
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  const normalizedPath = location.pathname.replace(/\/+$/, "") || "/";
+  const activeTab =
+    normalizedPath === "/"
+      ? "home"
+      : normalizedPath === "/search"
+        ? "search"
+        : normalizedPath === "/notifications"
+          ? "notifications"
+          : normalizedPath === "/people"
+            ? "people"
+            : normalizedPath === "/liked"
+              ? "liked"
+              : normalizedPath === "/followed"
+                ? "followed"
+                : normalizedPath === "/settings"
+                  ? "settings"
+                  : "";
+
+  function navigateToTab(tab) {
+    navigate(TAB_PATHS[tab] || "/");
+  }
+
   const [savedProfiles, setSavedProfiles] = useState(() =>
     readJson(STORAGE_SAVED_EMAILS_KEY, [])
   );
@@ -127,7 +171,7 @@ function App() {
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState("");
 
-  const [activeTab, setActiveTab] = useState("home"); // "home" | "search" | "notifications" | "people" | "liked" | "followed" | "settings"
+  const [selectedLocation, setSelectedLocation] = useState(null);
   const [peopleSubTab, setPeopleSubTab] = useState("all"); // "all" | "incoming" | "outgoing"
   const [highlightTarget, setHighlightTarget] = useState(null); // { postId, openComments } | null
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -991,7 +1035,7 @@ function App() {
   }
 
   function handleOpenPostFromNotification(postId, options = {}) {
-    setActiveTab("search");
+    navigate("/search");
     setSearchQuery("");
     setSelectedTopic("Tất cả");
     setLikedOnly(false);
@@ -1449,11 +1493,235 @@ function App() {
     if (fbErr) throw fbErr;
   }
 
-  const isFeedTab =
-    activeTab === "home" ||
-    activeTab === "search" ||
-    activeTab === "liked" ||
-    activeTab === "followed";
+  const searchFeedElement = (
+    <>
+      <div className="page-toolbar">
+        <div className="toolbar-group">
+          <button
+            type="button"
+            className="toolbar-btn"
+            onClick={() => setShowFeed((prev) => !prev)}
+          >
+            {showFeed ? "Ẩn bảng tin" : "Hiện bảng tin"}
+          </button>
+        </div>
+
+        <Link to="/create" className="toolbar-btn toolbar-btn--primary nav-cta-link">
+          + Tạo bài viết
+        </Link>
+      </div>
+
+      <div className="search-tab-bar">
+        <input
+          type="text"
+          className="view-search-input"
+          placeholder="Tìm bài viết hoặc người đăng (mới nhất → cũ nhất)..."
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          aria-label="Tìm bài viết hoặc người đăng"
+        />
+
+        {searchQuery.trim() === "" ? (
+          allPosters.some((p) => p.postCount > 0) && (
+            <div className="search-poster-chips" aria-label="Người đăng">
+              <span className="search-poster-chips-label">Người đăng:</span>
+              {allPosters
+                .filter((p) => p.postCount > 0)
+                .slice(0, 12)
+                .map((poster) => (
+                  <button
+                    key={poster.key}
+                    type="button"
+                    className="search-poster-chip"
+                    onClick={() => setSearchQuery(poster.name)}
+                    title={`Tìm bài viết của ${poster.name}`}
+                  >
+                    {poster.avatarUrl ? (
+                      <img
+                        src={poster.avatarUrl}
+                        alt={poster.name}
+                        className="search-chip-avatar search-chip-avatar--img"
+                      />
+                    ) : (
+                      <span
+                        className="search-chip-avatar"
+                        style={{ background: poster.avatarColor }}
+                      >
+                        {getInitials(poster.name)}
+                      </span>
+                    )}
+                    <span>{poster.name}</span>
+                    <small>({poster.postCount})</small>
+                  </button>
+                ))}
+            </div>
+          )
+        ) : (
+          matchedPosters.length > 0 && (
+            <section className="search-posters-box" aria-label="Người đăng phù hợp">
+              <h3>Người đăng ({matchedPosters.length})</h3>
+              <div className="search-posters-list">
+                {matchedPosters.map((poster) => (
+                  <div key={poster.key} className="search-poster-card">
+                    <button
+                      type="button"
+                      className="search-poster-info"
+                      onClick={() =>
+                        setViewingProfile({
+                          userId: poster.userId,
+                          name: poster.name,
+                          avatarUrl: poster.avatarUrl,
+                          avatarColor: poster.avatarColor,
+                        })
+                      }
+                    >
+                      {poster.avatarUrl ? (
+                        <img
+                          src={poster.avatarUrl}
+                          alt={poster.name}
+                          className="friend-avatar friend-avatar--img"
+                        />
+                      ) : (
+                        <span
+                          className="friend-avatar"
+                          style={{ background: poster.avatarColor }}
+                        >
+                          {getInitials(poster.name)}
+                        </span>
+                      )}
+                      <span className="search-poster-meta">
+                        <strong>{poster.name}</strong>
+                        <small>
+                          {poster.postCount} bài viết
+                          {poster.userId ? ` · ${poster.followerCount} người theo dõi` : ""}
+                          {poster.bio ? ` · ${poster.bio}` : ""}
+                        </small>
+                      </span>
+                    </button>
+                    <div className="search-poster-actions">
+                      <button
+                        type="button"
+                        className="mini-action-btn"
+                        onClick={() => setSearchQuery(poster.name)}
+                      >
+                        Lọc bài
+                      </button>
+                      <button
+                        type="button"
+                        className="mini-action-btn mini-action-btn--active"
+                        onClick={() =>
+                          setViewingProfile({
+                            userId: poster.userId,
+                            name: poster.name,
+                            avatarUrl: poster.avatarUrl,
+                            avatarColor: poster.avatarColor,
+                          })
+                        }
+                      >
+                        Hồ sơ
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )
+        )}
+      </div>
+
+      <div className="filter-bar">
+        <div className="filter-controls">
+          <label htmlFor="topic-filter-search" className="filter-label">
+            Chủ đề:
+            <select
+              id="topic-filter-search"
+              className="filter-select"
+              value={selectedTopic}
+              onChange={(e) => setSelectedTopic(e.target.value)}
+            >
+              <option value="Tất cả">Tất cả</option>
+              {TOPICS.map((t) => (
+                <option key={t} value={t}>
+                  {t}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+
+        <div className="filter-meta">
+          <span className="filter-count">
+            Đang hiển thị <strong>{displayedPosts.length}/{posts.length}</strong> bài viết
+          </span>
+          {hasActiveFilter && (
+            <button
+              type="button"
+              className="clear-filter-btn"
+              onClick={() => {
+                setSelectedTopic("Tất cả");
+                setLikedOnly(false);
+                setSearchQuery("");
+              }}
+            >
+              Xóa bộ lọc
+            </button>
+          )}
+        </div>
+      </div>
+
+      {showFeed && (
+        <NewsFeed
+          posts={displayedPosts}
+          currentUser={currentUser}
+          highlightedPostId={highlightTarget?.postId ?? null}
+          autoOpenComments={Boolean(highlightTarget?.openComments)}
+          onLike={handleLike}
+          onAddComment={handleAddComment}
+          onRequireAuth={() => requireAuth("Đăng nhập hoặc đăng ký để bình luận.")}
+          onViewProfile={(target) => setViewingProfile(target)}
+          onViewImage={(url) => setViewingImage(url)}
+        />
+      )}
+    </>
+  );
+
+  const likedFeedElement = (
+    <>
+      <p className="feed-mode-banner">
+        <strong>Liked</strong> · Các bài viết bạn đã nhấn thích ({likedPostsCount})
+      </p>
+      <NewsFeed
+        posts={displayedPosts}
+        currentUser={currentUser}
+        highlightedPostId={highlightTarget?.postId ?? null}
+        autoOpenComments={Boolean(highlightTarget?.openComments)}
+        onLike={handleLike}
+        onAddComment={handleAddComment}
+        onRequireAuth={() => requireAuth("Đăng nhập hoặc đăng ký để bình luận.")}
+        onViewProfile={(target) => setViewingProfile(target)}
+        onViewImage={(url) => setViewingImage(url)}
+      />
+    </>
+  );
+
+  const followedFeedElement = (
+    <>
+      <p className="feed-mode-banner">
+        <strong>Followed</strong> · Bài viết từ {followingIds.size} người bạn đang theo dõi
+      </p>
+      <NewsFeed
+        posts={displayedPosts}
+        currentUser={currentUser}
+        highlightedPostId={highlightTarget?.postId ?? null}
+        autoOpenComments={Boolean(highlightTarget?.openComments)}
+        onLike={handleLike}
+        onAddComment={handleAddComment}
+        onRequireAuth={() => requireAuth("Đăng nhập hoặc đăng ký để bình luận.")}
+        onViewProfile={(target) => setViewingProfile(target)}
+        onViewImage={(url) => setViewingImage(url)}
+      />
+    </>
+  );
 
   return (
     <>
@@ -1475,11 +1743,13 @@ function App() {
         }}
       />
 
+      <Navigation hasSelectedLocation={Boolean(selectedLocation)} />
+
       <div className="social-layout">
         <LeftSidebar
           activeTab={activeTab}
           onSelectTab={(tab) => {
-            setActiveTab(tab);
+            navigateToTab(tab);
             setMobileNavOpen(false);
             setMobileFriendsOpen(false);
           }}
@@ -1490,332 +1760,167 @@ function App() {
         />
 
         <main className="page center-column">
-
-          {activeTab === "notifications" && (
-            <NotificationsView
-              currentUser={currentUser}
-              notifications={visibleNotifications}
-              profiles={profiles}
-              posts={posts}
-              onMarkRead={handleMarkNotificationRead}
-              onMarkAllRead={handleMarkAllNotificationsRead}
-              onDeleteNotification={handleDeleteNotification}
-              onOpenPost={handleOpenPostFromNotification}
-              onViewProfile={(target) => setViewingProfile(target)}
-              onOpenFriendRequests={() => {
-                setPeopleSubTab("incoming");
-                setActiveTab("people");
-              }}
-              onOpenAuth={() => requireAuth("Đăng nhập để xem thông báo.")}
+          <Routes>
+            <Route
+              path="/"
+              element={
+                <HomePage
+                  posts={displayedPosts}
+                  totalPostsCount={posts.length}
+                  dbPostsCount={dbPosts.length}
+                  apiPostsCount={apiPosts.length}
+                  remainingHomeCount={homeFiltered.remainingCount}
+                  currentUser={currentUser}
+                  highlightedPostId={highlightTarget?.postId ?? null}
+                  autoOpenComments={Boolean(highlightTarget?.openComments)}
+                  showFeed={showFeed}
+                  onToggleFeed={() => setShowFeed((prev) => !prev)}
+                  loading={loading}
+                  error={error}
+                  reloadingApi={reloadingApi}
+                  onReloadApi={handleReloadApi}
+                  sending={sending}
+                  sendError={sendError}
+                  topic={selectedTopic}
+                  setTopic={setSelectedTopic}
+                  likedOnly={likedOnly}
+                  setLikedOnly={setLikedOnly}
+                  hasActiveFilter={hasActiveFilter}
+                  onClearFilters={() => {
+                    setSelectedTopic("Tất cả");
+                    setLikedOnly(false);
+                    setSearchQuery("");
+                  }}
+                  onShowAllHomePosts={() => setShowAllHomePosts(true)}
+                  onLike={handleLike}
+                  onAddComment={handleAddComment}
+                  onRequireAuth={() => requireAuth("Đăng nhập hoặc đăng ký để bình luận.")}
+                  onViewProfile={(target) => setViewingProfile(target)}
+                  onViewImage={(url) => setViewingImage(url)}
+                />
+              }
             />
-          )}
-
-          {activeTab === "people" && (
-            <PeopleView
-              currentUser={currentUser}
-              profiles={profiles}
-              friendships={friendships}
-              followingIds={followingIds}
-              followerCounts={followerCounts}
-              subTab={peopleSubTab}
-              onChangeSubTab={setPeopleSubTab}
-              onToggleFollow={handleToggleFollow}
-              onSendFriendRequest={handleSendFriendRequest}
-              onAcceptFriendRequest={handleAcceptFriendRequest}
-              onRemoveFriendship={handleRemoveFriendship}
-              onViewProfile={(target) => setViewingProfile(target)}
-              onStartChat={(peer) => setActiveChatUser(peer)}
-              onOpenAuth={() => requireAuth("Đăng nhập để kết bạn và nhắn tin.")}
+            <Route
+              path="/create"
+              element={
+                <CreatePostPage
+                  currentUser={currentUser}
+                  selectedLocation={selectedLocation}
+                  onLocationChange={setSelectedLocation}
+                  onCreatePost={handleCreatePost}
+                  sending={sending}
+                  sendError={sendError}
+                  onOpenAuth={() => requireAuth("Đăng nhập hoặc đăng ký để đăng bài viết.")}
+                />
+              }
             />
-          )}
-
-          {activeTab === "settings" && (
-            <SettingsView
-              currentUser={currentUser}
-              settings={settings}
-              onChangeSettings={handleChangeSettings}
-              onOpenAuth={() => requireAuth("Đăng nhập để lưu quyền nhắn tin.")}
+            <Route
+              path="/map"
+              element={
+                <MapPage
+                  selectedLocation={selectedLocation}
+                  onChooseLocation={setSelectedLocation}
+                  posts={posts}
+                  onOpenPost={(postId) => handleOpenPostFromNotification(postId)}
+                />
+              }
             />
-          )}
-
-          {isFeedTab && (
-            <>
-              <div className="page-toolbar">
-                <div className="toolbar-group">
-                  <button
-                    type="button"
-                    className="toolbar-btn"
-                    onClick={() => setShowFeed((prev) => !prev)}
-                  >
-                    {showFeed ? "Ẩn bảng tin" : "Hiện bảng tin"}
-                  </button>
-
-                  {activeTab === "home" && (
-                    <button
-                      type="button"
-                      className="toolbar-btn"
-                      onClick={handleReloadApi}
-                      disabled={reloadingApi || loading}
-                    >
-                      {reloadingApi ? "Đang tải API..." : "Tải lại từ API"}
-                    </button>
-                  )}
-                </div>
-
-                <button
-                  type="button"
-                  className="toolbar-btn toolbar-btn--primary"
-                  onClick={handleOpenCreatePost}
-                >
-                  {openModal === "create" ? "Đóng biểu mẫu" : "+ Tạo bài viết"}
-                </button>
-              </div>
-
-              {activeTab === "home" && (
-                <p className="feed-mode-banner">
-                  <strong>Home</strong> · Chọn lọc bài mới, phổ biến và liên quan từ bạn bè / người bạn theo dõi
-                </p>
-              )}
-
-              {activeTab === "search" && (
-                <div className="search-tab-bar">
-                  <input
-                    type="text"
-                    className="view-search-input"
-                    placeholder="Tìm bài viết hoặc người đăng (mới nhất → cũ nhất)..."
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    aria-label="Tìm bài viết hoặc người đăng"
-                  />
-
-                  {searchQuery.trim() === "" ? (
-                    allPosters.some((p) => p.postCount > 0) && (
-                      <div className="search-poster-chips" aria-label="Người đăng">
-                        <span className="search-poster-chips-label">Người đăng:</span>
-                        {allPosters
-                          .filter((p) => p.postCount > 0)
-                          .slice(0, 12)
-                          .map((poster) => (
-                            <button
-                              key={poster.key}
-                              type="button"
-                              className="search-poster-chip"
-                              onClick={() => setSearchQuery(poster.name)}
-                              title={`Tìm bài viết của ${poster.name}`}
-                            >
-                              {poster.avatarUrl ? (
-                                <img
-                                  src={poster.avatarUrl}
-                                  alt={poster.name}
-                                  className="search-chip-avatar search-chip-avatar--img"
-                                />
-                              ) : (
-                                <span
-                                  className="search-chip-avatar"
-                                  style={{ background: poster.avatarColor }}
-                                >
-                                  {getInitials(poster.name)}
-                                </span>
-                              )}
-                              <span>{poster.name}</span>
-                              <small>({poster.postCount})</small>
-                            </button>
-                          ))}
-                      </div>
-                    )
-                  ) : (
-                    matchedPosters.length > 0 && (
-                      <section className="search-posters-box" aria-label="Người đăng phù hợp">
-                        <h3>Người đăng ({matchedPosters.length})</h3>
-                        <div className="search-posters-list">
-                          {matchedPosters.map((poster) => (
-                            <div key={poster.key} className="search-poster-card">
-                              <button
-                                type="button"
-                                className="search-poster-info"
-                                onClick={() =>
-                                  setViewingProfile({
-                                    userId: poster.userId,
-                                    name: poster.name,
-                                    avatarUrl: poster.avatarUrl,
-                                    avatarColor: poster.avatarColor,
-                                  })
-                                }
-                              >
-                                {poster.avatarUrl ? (
-                                  <img
-                                    src={poster.avatarUrl}
-                                    alt={poster.name}
-                                    className="friend-avatar friend-avatar--img"
-                                  />
-                                ) : (
-                                  <span
-                                    className="friend-avatar"
-                                    style={{ background: poster.avatarColor }}
-                                  >
-                                    {getInitials(poster.name)}
-                                  </span>
-                                )}
-                                <span className="search-poster-meta">
-                                  <strong>{poster.name}</strong>
-                                  <small>
-                                    {poster.postCount} bài viết
-                                    {poster.userId ? ` · ${poster.followerCount} người theo dõi` : ""}
-                                    {poster.bio ? ` · ${poster.bio}` : ""}
-                                  </small>
-                                </span>
-                              </button>
-                              <div className="search-poster-actions">
-                                <button
-                                  type="button"
-                                  className="mini-action-btn"
-                                  onClick={() => setSearchQuery(poster.name)}
-                                >
-                                  Lọc bài
-                                </button>
-                                <button
-                                  type="button"
-                                  className="mini-action-btn mini-action-btn--active"
-                                  onClick={() =>
-                                    setViewingProfile({
-                                      userId: poster.userId,
-                                      name: poster.name,
-                                      avatarUrl: poster.avatarUrl,
-                                      avatarColor: poster.avatarColor,
-                                    })
-                                  }
-                                >
-                                  Hồ sơ
-                                </button>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      </section>
-                    )
-                  )}
-                </div>
-              )}
-
-              {activeTab === "liked" && (
-                <p className="feed-mode-banner">
-                  <strong>Liked</strong> · Các bài viết bạn đã nhấn thích ({likedPostsCount})
-                </p>
-              )}
-
-              {activeTab === "followed" && (
-                <p className="feed-mode-banner">
-                  <strong>Followed</strong> · Bài viết từ {followingIds.size} người bạn đang theo dõi
-                </p>
-              )}
-
-              {(activeTab === "home" || activeTab === "search") && (
-                <div className="filter-bar">
-                  <div className="filter-controls">
-                    <label htmlFor="topic-filter" className="filter-label">
-                      Chủ đề:
-                      <select
-                        id="topic-filter"
-                        className="filter-select"
-                        value={selectedTopic}
-                        onChange={(e) => setSelectedTopic(e.target.value)}
-                      >
-                        <option value="Tất cả">Tất cả</option>
-                        {TOPICS.map((t) => (
-                          <option key={t} value={t}>
-                            {t}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-
-                    {activeTab === "home" && (
-                      <label className="filter-checkbox">
-                        <input
-                          type="checkbox"
-                          checked={likedOnly}
-                          onChange={(e) => setLikedOnly(e.target.checked)}
-                        />
-                        <span>Chỉ xem bài đã thích</span>
-                      </label>
-                    )}
-                  </div>
-
-                  <div className="filter-meta">
-                    <span className="filter-count">
-                      Đang hiển thị <strong>{displayedPosts.length}/{posts.length}</strong> bài viết
-                    </span>
-                    {posts.length > 0 && activeTab === "home" && (
-                      <span className="source-counts">
-                        Cục bộ/DB: <strong>{dbPosts.length}</strong> · API: <strong>{apiPosts.length}</strong>
-                      </span>
-                    )}
-                    {hasActiveFilter && (
-                      <button
-                        type="button"
-                        className="clear-filter-btn"
-                        onClick={() => {
-                          setSelectedTopic("Tất cả");
-                          setLikedOnly(false);
-                          setSearchQuery("");
-                        }}
-                      >
-                        Xóa bộ lọc
-                      </button>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {loading && (
-                <p className="api-status" role="status">
-                  Đang tải bài viết từ API...
-                </p>
-              )}
-              {error && (
-                <p className="api-error" role="alert">
-                  {error}. Đang dùng dữ liệu mẫu.
-                </p>
-              )}
-              {sending && (
-                <p className="api-status" role="status">
-                  Đang gửi bài viết...
-                </p>
-              )}
-              {sendError && (
-                <p className="api-error" role="alert">
-                  {sendError}
-                </p>
-              )}
-
-              {showFeed && (
-                <>
-                  <NewsFeed
-                    posts={displayedPosts}
-                    currentUser={currentUser}
-                    highlightedPostId={highlightTarget?.postId ?? null}
-                    autoOpenComments={Boolean(highlightTarget?.openComments)}
-                    onLike={handleLike}
-                    onAddComment={handleAddComment}
-                    onRequireAuth={() => requireAuth("Đăng nhập hoặc đăng ký để bình luận.")}
-                    onViewProfile={(target) => setViewingProfile(target)}
-                    onViewImage={(url) => setViewingImage(url)}
-                  />
-                  {activeTab === "home" && homeFiltered.remainingCount > 0 && (
-                    <div className="home-load-more-wrap">
-                      <button
-                        type="button"
-                        className="toolbar-btn home-load-more-btn"
-                        onClick={() => setShowAllHomePosts(true)}
-                      >
-                        Xem thêm bài viết khác (+{homeFiltered.remainingCount})
-                      </button>
-                    </div>
-                  )}
-                </>
-              )}
-            </>
-          )}
+            <Route
+              path="/profile"
+              element={
+                <ProfilePage
+                  currentUser={currentUser}
+                  posts={posts}
+                  followerCount={currentUser ? followerCounts[currentUser.id] || 0 : 0}
+                  followingCount={followingIds.size}
+                  friendsCount={acceptedFriends.length}
+                  onOpenAccount={() => setOpenModal("account")}
+                  onOpenAuth={() => requireAuth("Đăng nhập để xem và chỉnh sửa hồ sơ cá nhân.")}
+                  onViewImage={(url) => setViewingImage(url)}
+                />
+              }
+            />
+            <Route path="/about" element={<AboutPage />} />
+            <Route
+              path="/help"
+              element={
+                <HelpPage
+                  canShowFeedback={canShowFeedbackButton(currentUser)}
+                  onOpenFeedback={handleOpenFeedback}
+                />
+              }
+            />
+            <Route path="/search" element={searchFeedElement} />
+            <Route
+              path="/notifications"
+              element={
+                <NotificationsView
+                  currentUser={currentUser}
+                  notifications={visibleNotifications}
+                  profiles={profiles}
+                  posts={posts}
+                  onMarkRead={handleMarkNotificationRead}
+                  onMarkAllRead={handleMarkAllNotificationsRead}
+                  onDeleteNotification={handleDeleteNotification}
+                  onOpenPost={handleOpenPostFromNotification}
+                  onViewProfile={(target) => setViewingProfile(target)}
+                  onOpenFriendRequests={() => {
+                    setPeopleSubTab("incoming");
+                    navigate("/people");
+                  }}
+                  onOpenAuth={() => requireAuth("Đăng nhập để xem thông báo.")}
+                />
+              }
+            />
+            <Route
+              path="/people"
+              element={
+                <PeopleView
+                  currentUser={currentUser}
+                  profiles={profiles}
+                  friendships={friendships}
+                  followingIds={followingIds}
+                  followerCounts={followerCounts}
+                  subTab={peopleSubTab}
+                  onChangeSubTab={setPeopleSubTab}
+                  onToggleFollow={handleToggleFollow}
+                  onSendFriendRequest={handleSendFriendRequest}
+                  onAcceptFriendRequest={handleAcceptFriendRequest}
+                  onRemoveFriendship={handleRemoveFriendship}
+                  onViewProfile={(target) => setViewingProfile(target)}
+                  onStartChat={(peer) => setActiveChatUser(peer)}
+                  onOpenAuth={() => requireAuth("Đăng nhập để kết bạn và nhắn tin.")}
+                />
+              }
+            />
+            <Route path="/liked" element={likedFeedElement} />
+            <Route path="/followed" element={followedFeedElement} />
+            <Route
+              path="/settings"
+              element={
+                <SettingsView
+                  currentUser={currentUser}
+                  settings={settings}
+                  onChangeSettings={handleChangeSettings}
+                  onOpenAuth={() => requireAuth("Đăng nhập để lưu quyền nhắn tin.")}
+                />
+              }
+            />
+            <Route
+              path="*"
+              element={
+                <section className="spa-page-card not-found-card">
+                  <h2>404 · Không tìm thấy trang.</h2>
+                  <p className="panel-sub">
+                    Đường dẫn <code>{location.pathname}</code> không tồn tại trong ứng dụng.
+                  </p>
+                  <Link to="/" className="toolbar-btn toolbar-btn--primary nav-cta-link">
+                    Quay về Trang chủ
+                  </Link>
+                </section>
+              }
+            />
+          </Routes>
         </main>
 
         <FriendsSidebar
@@ -1827,7 +1932,7 @@ function App() {
           onOpenChat={(peer) => setActiveChatUser(peer)}
           onOpenPeople={() => {
             setPeopleSubTab("all");
-            setActiveTab("people");
+            navigate("/people");
           }}
           onOpenAuth={() => requireAuth("Đăng nhập để xem danh sách bạn bè.")}
         />
@@ -1839,7 +1944,7 @@ function App() {
         pendingRequestsCount={pendingIncomingCount}
         drawerOpen={mobileNavOpen}
         onSelectTab={(tab) => {
-          setActiveTab(tab);
+          navigateToTab(tab);
           setMobileNavOpen(false);
           setMobileFriendsOpen(false);
           window.scrollTo({ top: 0, behavior: "smooth" });

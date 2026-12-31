@@ -4897,3 +4897,389 @@ html[data-theme="dark"] .post-link--on-primary,
 html[data-theme="dark"] .post-link--on-primary:hover {
   color: #ffffff;
 }
+
+
+/* ===== Buổi 10: React Router SPA Navigation & Pages ===== */
+.spa-nav {
+  background: #ffffff;
+  border-bottom: 1px solid #e2e8f0;
+  padding: 8px 16px;
+}
+
+.spa-nav-inner {
+  max-width: 1180px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.spa-nav-inner::-webkit-scrollbar {
+  display: none;
+}
+
+.nav-link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  color: #334155;
+  text-decoration: none;
+  font-size: 0.88rem;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.nav-link:hover {
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.nav-link.active {
+  background: #2563eb;
+  color: #ffffff;
+}
+
+.nav-link-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #10b981;
+  flex-shrink: 0;
+}
+
+.nav-link.active .nav-link-dot {
+  background: #ffffff;
+}
+
+.nav-cta-link {
+  text-decoration: none;
+}
+
+.spa-page-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+}
+
+.spa-page-card h2,
+.spa-page-card h3 {
+  margin: 0 0 4px;
+  color: #0f172a;
+}
+
+.spa-page-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.spa-inline-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.spa-location-hint {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 1px dashed #cbd5e1;
+  font-size: 0.84rem;
+  color: #475569;
+}
+
+.spa-info-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+}
+
+.spa-info-item {
+  padding: 11px 13px;
+  border-radius: 12px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.spa-info-item span {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.spa-info-item strong {
+  font-size: 0.9rem;
+  color: #0f172a;
+}
+
+.spa-located-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.spa-located-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 12px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+
+.spa-located-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.spa-located-meta strong {
+  font-size: 0.9rem;
+  color: #0f172a;
+}
+
+.spa-located-meta small {
+  font-size: 0.76rem;
+  color: #64748b;
+}
+
+.spa-located-meta p {
+  margin: 0;
+  font-size: 0.86rem;
+  color: #334155;
+}
+
+/* ProfilePage */
+.profile-page-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.profile-page-avatar {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  color: #ffffff;
+  font-size: 1.5rem;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.profile-page-avatar--img {
+  object-fit: cover;
+}
+
+.profile-page-meta {
+  flex: 1;
+  min-width: 200px;
+}
+
+.profile-page-bio {
+  margin: 6px 0 0;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  color: #334155;
+  white-space: pre-wrap;
+}
+
+/* AboutPage (Developer personal page) */
+.dev-hero-top {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.dev-avatar {
+  width: 82px;
+  height: 82px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 3px solid #2563eb;
+  flex-shrink: 0;
+}
+
+.dev-hero-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.dev-handle {
+  margin: 0;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: #2563eb;
+}
+
+.dev-tech-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.dev-milestones {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dev-milestone-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  font-size: 0.88rem;
+  line-height: 1.45;
+  color: #334155;
+}
+
+/* HelpPage & 404 */
+.help-faq-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.help-faq-item {
+  padding: 13px 14px;
+  border-radius: 12px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+
+.help-faq-item h3 {
+  margin: 0 0 6px;
+  font-size: 0.94rem;
+  color: #0f172a;
+}
+
+.help-faq-item p {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  color: #475569;
+}
+
+.not-found-card {
+  align-items: flex-start;
+}
+
+.not-found-card code {
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: #f1f5f9;
+  font-size: 0.84rem;
+}
+
+@media (max-width: 600px) {
+  .spa-nav-inner {
+    justify-content: flex-start;
+  }
+}
+
+/* Dark Mode for SPA Navigation & Pages */
+html[data-theme="dark"] .spa-nav {
+  background: #141417;
+  border-bottom-color: #27272c;
+}
+
+html[data-theme="dark"] .nav-link {
+  color: #d4d4d8;
+}
+
+html[data-theme="dark"] .nav-link:hover {
+  background: rgba(59, 130, 246, 0.14);
+  color: #93c5fd;
+}
+
+html[data-theme="dark"] .nav-link.active {
+  background: #2563eb;
+  color: #ffffff;
+}
+
+html[data-theme="dark"] .spa-page-card {
+  background: #141417;
+  border-color: #27272c;
+  color: #e4e4e7;
+}
+
+html[data-theme="dark"] .spa-page-card h2,
+html[data-theme="dark"] .spa-page-card h3,
+html[data-theme="dark"] .spa-info-item strong,
+html[data-theme="dark"] .spa-located-meta strong,
+html[data-theme="dark"] .help-faq-item h3 {
+  color: #f4f4f5;
+}
+
+html[data-theme="dark"] .spa-info-item,
+html[data-theme="dark"] .spa-located-item,
+html[data-theme="dark"] .spa-location-hint,
+html[data-theme="dark"] .dev-milestone-item,
+html[data-theme="dark"] .help-faq-item,
+html[data-theme="dark"] .not-found-card code {
+  background: #1e1e22;
+  border-color: #2e2e35;
+  color: #d4d4d8;
+}
+
+html[data-theme="dark"] .spa-info-item span,
+html[data-theme="dark"] .spa-located-meta small,
+html[data-theme="dark"] .help-faq-item p {
+  color: #a1a1aa;
+}
+
+html[data-theme="dark"] .spa-located-meta p,
+html[data-theme="dark"] .profile-page-bio {
+  color: #d4d4d8;
+}
+
+html[data-theme="dark"] .dev-handle {
+  color: #60a5fa;
+}
+
+html[data-theme="dark"] .dev-avatar {
+  border-color: #3b82f6;
+}
