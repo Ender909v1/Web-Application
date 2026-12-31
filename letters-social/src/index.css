@@ -2732,6 +2732,9 @@ html[data-font-size="lg"] {
 .left-sidebar {
   position: sticky;
   top: 86px;
+  max-height: calc(100vh - 98px);
+  overflow-y: auto;
+  scrollbar-width: thin;
   background: transparent;
   border: 0;
   border-radius: 0;
@@ -2749,22 +2752,34 @@ html[data-font-size="lg"] {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 4px;
+  gap: 3px;
+}
+
+.left-nav-divider {
+  width: 148px;
+  height: 1px;
+  margin: 6px 0 6px 12px;
+  background: #e2e8f0;
+}
+
+html[data-theme="dark"] .left-nav-divider {
+  background: #27272c;
 }
 
 .left-nav-item {
   width: fit-content;
   display: inline-flex;
   align-items: center;
-  gap: 14px;
-  padding: 10px 18px 10px 12px;
+  gap: 13px;
+  padding: 9px 18px 9px 12px;
   border: 0;
   border-radius: 999px;
   background: transparent;
   color: #334155;
+  text-decoration: none;
   text-align: left;
   font-family: inherit;
-  font-size: 0.98rem;
+  font-size: 0.96rem;
   font-weight: 500;
   letter-spacing: -0.01em;
   cursor: pointer;
@@ -2782,6 +2797,21 @@ html[data-font-size="lg"] {
   font-weight: 700;
 }
 
+.left-nav-dot {
+  position: absolute;
+  top: -2px;
+  right: -3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #10b981;
+  border: 1.5px solid #f1f5f9;
+}
+
+html[data-theme="dark"] .left-nav-dot {
+  border-color: #09090b;
+}
+
 .left-nav-icon {
   position: relative;
   width: 24px;
@@ -2795,6 +2825,7 @@ html[data-font-size="lg"] {
 
 .left-nav-label {
   line-height: 1.25;
+  white-space: nowrap;
 }
 
 .left-nav-badge {
@@ -4899,66 +4930,7 @@ html[data-theme="dark"] .post-link--on-primary:hover {
 }
 
 
-/* ===== Buổi 10: React Router SPA Navigation & Pages ===== */
-.spa-nav {
-  background: #ffffff;
-  border-bottom: 1px solid #e2e8f0;
-  padding: 8px 16px;
-}
-
-.spa-nav-inner {
-  max-width: 1180px;
-  margin: 0 auto;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.spa-nav-inner::-webkit-scrollbar {
-  display: none;
-}
-
-.nav-link {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 7px 14px;
-  border-radius: 999px;
-  color: #334155;
-  text-decoration: none;
-  font-size: 0.88rem;
-  font-weight: 600;
-  white-space: nowrap;
-  flex-shrink: 0;
-  transition: background 0.15s ease, color 0.15s ease;
-}
-
-.nav-link:hover {
-  background: #eff6ff;
-  color: #1d4ed8;
-}
-
-.nav-link.active {
-  background: #2563eb;
-  color: #ffffff;
-}
-
-.nav-link-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #10b981;
-  flex-shrink: 0;
-}
-
-.nav-link.active .nav-link-dot {
-  background: #ffffff;
-}
-
+/* ===== Buổi 10: React Router SPA Pages ===== */
 .nav-cta-link {
   text-decoration: none;
 }
@@ -5214,32 +5186,7 @@ html[data-theme="dark"] .post-link--on-primary:hover {
   font-size: 0.84rem;
 }
 
-@media (max-width: 600px) {
-  .spa-nav-inner {
-    justify-content: flex-start;
-  }
-}
-
-/* Dark Mode for SPA Navigation & Pages */
-html[data-theme="dark"] .spa-nav {
-  background: #141417;
-  border-bottom-color: #27272c;
-}
-
-html[data-theme="dark"] .nav-link {
-  color: #d4d4d8;
-}
-
-html[data-theme="dark"] .nav-link:hover {
-  background: rgba(59, 130, 246, 0.14);
-  color: #93c5fd;
-}
-
-html[data-theme="dark"] .nav-link.active {
-  background: #2563eb;
-  color: #ffffff;
-}
-
+/* Dark Mode for SPA Pages */
 html[data-theme="dark"] .spa-page-card {
   background: #141417;
   border-color: #27272c;

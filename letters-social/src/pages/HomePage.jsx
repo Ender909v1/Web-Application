@@ -60,7 +60,7 @@ export default function HomePage({
       </div>
 
       <p className="feed-mode-banner">
-        <strong>Home</strong> · Chọn lọc bài mới, phổ biến và liên quan từ bạn bè / người bạn theo dõi
+        <strong>Trang chủ</strong> · Chọn lọc bài mới, phổ biến và liên quan từ bạn bè / người bạn theo dõi
       </p>
 
       <div className="filter-bar">

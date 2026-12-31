@@ -85,7 +85,7 @@ function FriendsSidebar({
                   onOpenPeople();
                 }}
               >
-                Tìm bạn ở mục People
+                Tìm bạn ở mục Mọi người
               </button>
             </div>
           ) : filteredFriends.length === 0 ? (

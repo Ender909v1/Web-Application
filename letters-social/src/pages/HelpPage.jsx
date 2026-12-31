@@ -15,7 +15,7 @@ const FAQ_ITEMS = [
   },
   {
     q: "Cách tương tác bình luận, trả lời và nhắn tin trực tiếp?",
-    a: "Đăng nhập tài khoản để thích, bình luận hoặc nhấn 'Trả lời' dưới bất kỳ bình luận nào (người được trả lời sẽ nhận thông báo realtime). Vào mục People để theo dõi hoặc kết bạn; bạn bè có thể trò chuyện trực tiếp từ thanh Bạn bè bên phải.",
+    a: "Đăng nhập tài khoản để thích, bình luận hoặc nhấn 'Trả lời' dưới bất kỳ bình luận nào (người được trả lời sẽ nhận thông báo realtime). Vào mục Mọi người để theo dõi hoặc kết bạn; bạn bè có thể trò chuyện trực tiếp từ thanh Bạn bè bên phải.",
   },
 ];
 

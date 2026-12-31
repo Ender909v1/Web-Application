@@ -45,12 +45,12 @@ function BottomIcon({ id, active }) {
 }
 
 const PRIMARY_ITEMS = [
-  { id: "home", label: "Home" },
-  { id: "search", label: "Search" },
-  { id: "notifications", label: "Notification" },
+  { id: "home", label: "Trang chủ" },
+  { id: "search", label: "Tìm kiếm" },
+  { id: "notifications", label: "Thông báo" },
 ];
 
-const SECONDARY_TABS = new Set(["people", "liked", "followed", "settings"]);
+const PRIMARY_TAB_SET = new Set(["home", "search", "notifications"]);
 
 function MobileBottomNav({
   activeTab,
@@ -60,7 +60,7 @@ function MobileBottomNav({
   onSelectTab,
   onToggleDrawer,
 }) {
-  const isMoreActive = drawerOpen || SECONDARY_TABS.has(activeTab);
+  const isMoreActive = drawerOpen || !PRIMARY_TAB_SET.has(activeTab);
   const moreBadge =
     pendingRequestsCount > 0
       ? pendingRequestsCount > 99
@@ -107,7 +107,7 @@ function MobileBottomNav({
           <BottomIcon id="more" active={isMoreActive} />
           {moreBadge !== null && <span className="mobile-bottom-badge">{moreBadge}</span>}
         </span>
-        <span className="mobile-bottom-label">More</span>
+        <span className="mobile-bottom-label">Thêm</span>
       </button>
     </nav>
   );

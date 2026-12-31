@@ -34,7 +34,7 @@ describe("Buổi 10 React Router SPA Navigation & Pages", () => {
     if (vite) await vite.close();
   });
 
-  it("Navigation renders all 6 SPA routes and marks only active route with end on /", () => {
+  it("Navigation renders Vietnamese left sidebar routes and marks only active route with end on /", () => {
     const homeHtml = renderToStaticMarkup(
       React.createElement(
         MemoryRouter,
@@ -42,10 +42,23 @@ describe("Buổi 10 React Router SPA Navigation & Pages", () => {
         React.createElement(Navigation, {})
       )
     );
-    for (const label of ["Trang chủ", "Đăng bài", "Bản đồ", "Hồ sơ", "Giới thiệu", "Trợ giúp"]) {
+    for (const label of [
+      "Trang chủ",
+      "Tìm kiếm",
+      "Thông báo",
+      "Mọi người",
+      "Đã thích",
+      "Đang theo dõi",
+      "Đăng bài",
+      "Bản đồ",
+      "Hồ sơ",
+      "Giới thiệu",
+      "Trợ giúp",
+      "Cài đặt",
+    ]) {
       assert.match(homeHtml, new RegExp(label));
     }
-    assert.match(homeHtml, /class="nav-link active"[^>]*href="\/"/);
+    assert.match(homeHtml, /class="left-nav-item left-nav-item--active nav-link active"[^>]*href="\/"/);
 
     const aboutHtml = renderToStaticMarkup(
       React.createElement(
@@ -54,8 +67,8 @@ describe("Buổi 10 React Router SPA Navigation & Pages", () => {
         React.createElement(Navigation, {})
       )
     );
-    assert.match(aboutHtml, /class="nav-link"[^>]*href="\/"/);
-    assert.match(aboutHtml, /class="nav-link active"[^>]*href="\/about"/);
+    assert.match(aboutHtml, /class="left-nav-item nav-link"[^>]*href="\/"/);
+    assert.match(aboutHtml, /class="left-nav-item left-nav-item--active nav-link active"[^>]*href="\/about"/);
   });
 
   it("AboutPage displays developer profile details and Buổi 10 milestones", () => {

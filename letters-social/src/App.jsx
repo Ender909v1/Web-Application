@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import Header from "./components/Header";
-import Navigation from "./components/Navigation";
 import NewsFeed from "./components/NewsFeed";
 import Footer from "./components/Footer";
 import AuthModal from "./components/AuthModal";
@@ -1689,7 +1688,7 @@ function App() {
   const likedFeedElement = (
     <>
       <p className="feed-mode-banner">
-        <strong>Liked</strong> · Các bài viết bạn đã nhấn thích ({likedPostsCount})
+        <strong>Đã thích</strong> · Các bài viết bạn đã nhấn thích ({likedPostsCount})
       </p>
       <NewsFeed
         posts={displayedPosts}
@@ -1708,7 +1707,7 @@ function App() {
   const followedFeedElement = (
     <>
       <p className="feed-mode-banner">
-        <strong>Followed</strong> · Bài viết từ {followingIds.size} người bạn đang theo dõi
+        <strong>Đang theo dõi</strong> · Bài viết từ {followingIds.size} người bạn đang theo dõi
       </p>
       <NewsFeed
         posts={displayedPosts}
@@ -1744,20 +1743,16 @@ function App() {
         }}
       />
 
-      <Navigation hasSelectedLocation={Boolean(selectedLocation)} />
-
       <div className="social-layout">
         <LeftSidebar
-          activeTab={activeTab}
-          onSelectTab={(tab) => {
-            navigateToTab(tab);
+          unreadNotificationsCount={unreadNotificationsCount}
+          pendingRequestsCount={pendingIncomingCount}
+          hasSelectedLocation={Boolean(selectedLocation)}
+          mobileOpen={mobileNavOpen}
+          onCloseMobile={() => {
             setMobileNavOpen(false);
             setMobileFriendsOpen(false);
           }}
-          unreadNotificationsCount={unreadNotificationsCount}
-          pendingRequestsCount={pendingIncomingCount}
-          mobileOpen={mobileNavOpen}
-          onCloseMobile={() => setMobileNavOpen(false)}
         />
 
         <main className="page center-column">
