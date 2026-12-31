@@ -29,6 +29,14 @@ function UserProfileModal({
   const [chatNotice, setChatNotice] = useState("");
 
   useEffect(() => {
+    function handleKeyDown(e) {
+      if (e.key === "Escape") onClose?.();
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [onClose]);
+
+  useEffect(() => {
     if (!target?.userId || !supabase) return;
     let active = true;
     supabase
