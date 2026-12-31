@@ -49,6 +49,7 @@ function ChatBox({
   onMessageInserted,
   onMessageUpdated,
   onMessageDeleted,
+  onViewEditHistory,
 }) {
   const [messages, setMessages] = useState([]);
   const [text, setText] = useState("");
@@ -219,10 +220,9 @@ function ChatBox({
 
     setSavingEdit(true);
     setError("");
-    const editedAt = new Date().toISOString();
     const { data, error: updateErr } = await supabase
       .from("messages")
-      .update({ content: trimmed, edited_at: editedAt })
+      .update({ content: trimmed })
       .eq("id", msg.id)
       .eq("sender_id", currentUser.id)
       .select()
@@ -231,7 +231,17 @@ function ChatBox({
     if (updateErr) {
       setError("Không thể chỉnh sửa tin nhắn.");
     } else {
-      const updated = data || { ...msg, content: trimmed, edited_at: editedAt };
+      const nowIso = new Date().toISOString();
+      const fallbackHistory = [
+        ...(Array.isArray(msg.edit_history) ? msg.edit_history : []),
+        { content: msg.content, at: msg.edited_at || msg.created_at || nowIso },
+      ];
+      const updated = data || {
+        ...msg,
+        content: trimmed,
+        edited_at: nowIso,
+        edit_history: fallbackHistory,
+      };
       setMessages((prev) =>
         prev.map((m) => (m.id === msg.id ? { ...m, ...updated } : m))
       );
@@ -436,7 +446,27 @@ function ChatBox({
 
                     <span className="chat-msg-time">
                       {formatMsgTime(msg.created_at)}
-                      {msg.edited_at ? " · Đã chỉnh sửa" : ""}
+                      {(msg.edited_at || (Array.isArray(msg.edit_history) && msg.edit_history.length > 0)) && (
+                        <>
+                          {" · "}
+                          <button
+                            type="button"
+                            className="chat-edited-btn"
+                            onClick={() =>
+                              onViewEditHistory?.({
+                                kind: "message",
+                                author: mine ? currentUser.displayName : peer.display_name,
+                                currentContent: msg.content || "",
+                                currentAt: msg.edited_at || msg.created_at,
+                                history: Array.isArray(msg.edit_history) ? msg.edit_history : [],
+                              })
+                            }
+                            title="Xem lịch sử chỉnh sửa tin nhắn"
+                          >
+                            Đã chỉnh sửa
+                          </button>
+                        </>
+                      )}
                     </span>
                   </div>
                 </div>

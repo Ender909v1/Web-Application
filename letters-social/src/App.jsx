@@ -783,7 +783,7 @@ function App() {
     async function loadInboxMessages() {
       const { data, error: msgErr } = await supabase
         .from("messages")
-        .select("id, sender_id, receiver_id, content, created_at, edited_at, read_at")
+        .select("id, sender_id, receiver_id, content, created_at, edited_at, edit_history, read_at")
         .or(`sender_id.eq.${currentUser.id},receiver_id.eq.${currentUser.id}`)
         .order("created_at", { ascending: true });
 
@@ -1811,13 +1811,26 @@ function App() {
       return;
     }
     if (!supabase || !currentUser?.isAdmin) return;
-    const { error: err } = await supabase
+    const { data, error: err } = await supabase
       .from("posts")
       .update({ topic: nextTopic })
-      .eq("id", postId);
+      .eq("id", postId)
+      .select("topic, edited_at, edit_history")
+      .single();
     if (!err) {
       setDbPosts((prev) =>
-        prev.map((p) => (p.id === postId ? { ...p, topic: nextTopic } : p))
+        prev.map((p) =>
+          p.id === postId
+            ? {
+                ...p,
+                topic: data?.topic || nextTopic,
+                editedAt: data?.edited_at || p.editedAt,
+                editHistory: Array.isArray(data?.edit_history)
+                  ? data.edit_history
+                  : p.editHistory,
+              }
+            : p
+        )
       );
     }
   }
@@ -2363,6 +2376,7 @@ function App() {
           onMessageDeleted={(msgId) =>
             setAllMessages((prev) => prev.filter((m) => m.id !== msgId))
           }
+          onViewEditHistory={(item) => setViewingEditHistory(item)}
         />
       )}
 
@@ -2423,6 +2437,7 @@ function App() {
           onDeletePost={handleAdminDeletePost}
           onChangePostTopic={handleAdminChangeTopic}
           onDeleteComment={handleAdminDeleteComment}
+          onViewEditHistory={(item) => setViewingEditHistory(item)}
           onClose={() => setOpenModal(null)}
         />
       )}

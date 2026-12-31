@@ -6053,3 +6053,26 @@ html[data-theme="dark"] .edit-history-badge--current {
 html[data-theme="dark"] .edit-history-body {
   color: #f4f4f5;
 }
+
+.modal-backdrop--top {
+  z-index: 1200;
+}
+
+.chat-edited-btn {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: #2563eb;
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.chat-edited-btn:hover {
+  text-decoration: underline;
+}
+
+html[data-theme="dark"] .chat-edited-btn {
+  color: #60a5fa;
+}

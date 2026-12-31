@@ -16,15 +16,24 @@ function formatHistoryTime(iso) {
 function EditHistoryModal({ item, onClose }) {
   useEffect(() => {
     function handleKeyDown(e) {
-      if (e.key === "Escape") onClose?.();
+      if (e.key === "Escape") {
+        e.stopImmediatePropagation();
+        onClose?.();
+      }
     }
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    window.addEventListener("keydown", handleKeyDown, true);
+    return () => window.removeEventListener("keydown", handleKeyDown, true);
   }, [onClose]);
 
   if (!item) return null;
 
   const isPost = item.kind === "post";
+  const heading =
+    item.kind === "post"
+      ? "Lịch sử chỉnh sửa bài viết"
+      : item.kind === "message"
+        ? "Lịch sử chỉnh sửa tin nhắn"
+        : "Lịch sử chỉnh sửa bình luận";
   const previousEntries = Array.isArray(item.history) ? item.history : [];
 
   const versions = [
@@ -48,11 +57,11 @@ function EditHistoryModal({ item, onClose }) {
 
   return (
     <div
-      className="modal-backdrop"
+      className="modal-backdrop modal-backdrop--top"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
-      aria-label={isPost ? "Lịch sử chỉnh sửa bài viết" : "Lịch sử chỉnh sửa bình luận"}
+      aria-label={heading}
     >
       <div
         className="modal-card edit-history-modal"
@@ -60,7 +69,7 @@ function EditHistoryModal({ item, onClose }) {
       >
         <div className="modal-header">
           <div>
-            <h2>{isPost ? "Lịch sử chỉnh sửa bài viết" : "Lịch sử chỉnh sửa bình luận"}</h2>
+            <h2>{heading}</h2>
             {item.author && (
               <p className="edit-history-sub">Tác giả: <strong>{item.author}</strong> · {versions.length} phiên bản</p>
             )}

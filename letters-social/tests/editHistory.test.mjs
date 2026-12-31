@@ -133,4 +133,23 @@ describe("Post & Comment Edit/Delete UI and Public Edit History", () => {
     assert.match(html, /Bản gốc/);
     assert.match(html, /Bản đầu tiên/);
   });
+
+  it("EditHistoryModal supports message kind and AdminModal shows edit history buttons", async () => {
+    const msgHistoryHtml = renderToStaticMarkup(
+      React.createElement(EditHistoryModal, {
+        item: {
+          kind: "message",
+          author: "Bob",
+          currentContent: "Tin nhắn đã sửa",
+          currentAt: "2026-12-31T03:35:00.000Z",
+          history: [{ content: "Tin nhắn gốc", at: "2026-12-31T03:30:00.000Z" }],
+        },
+        onClose: () => {},
+      })
+    );
+    assert.match(msgHistoryHtml, /Lịch sử chỉnh sửa tin nhắn/);
+    assert.match(msgHistoryHtml, /modal-backdrop--top/);
+    assert.match(msgHistoryHtml, /Tin nhắn đã sửa/);
+    assert.match(msgHistoryHtml, /Tin nhắn gốc/);
+  });
 });

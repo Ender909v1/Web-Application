@@ -25,6 +25,7 @@ function AdminModal({
   onDeletePost,
   onChangePostTopic,
   onDeleteComment,
+  onViewEditHistory,
   onClose,
 }) {
   const [tab, setTab] = useState("overview"); // "overview" | "posts" | "comments" | "users" | "chats" | "feedback"
@@ -348,7 +349,12 @@ function AdminModal({
             {filteredPosts.length === 0 ? (
               <p className="admin-empty">Không có bài viết phù hợp.</p>
             ) : (
-              filteredPosts.map((post) => (
+              filteredPosts.map((post) => {
+                const postHistoryCount = Array.isArray(post.editHistory)
+                  ? post.editHistory.length
+                  : 0;
+                const hasPostHistory = Boolean(post.editedAt || postHistoryCount > 0);
+                return (
                 <div key={post.id} className="admin-row">
                   <div className="admin-row-main">
                     <div className="admin-row-head">
@@ -356,6 +362,24 @@ function AdminModal({
                       <small>
                         #{post.id} · {post.likes} thích · {post.comments.length} bình luận
                       </small>
+                      {hasPostHistory && (
+                        <button
+                          type="button"
+                          className="edited-history-btn"
+                          onClick={() =>
+                            onViewEditHistory?.({
+                              kind: "post",
+                              author: post.author,
+                              currentContent: post.content || "",
+                              currentTopic: post.topic || null,
+                              currentAt: post.editedAt || post.createdAt || post.time,
+                              history: Array.isArray(post.editHistory) ? post.editHistory : [],
+                            })
+                          }
+                        >
+                          Đã chỉnh sửa{postHistoryCount > 0 ? ` (${postHistoryCount})` : ""}
+                        </button>
+                      )}
                     </div>
                     <p className="admin-row-text">
                       {post.content || "(Bài viết chỉ có ảnh/video)"}
@@ -389,7 +413,8 @@ function AdminModal({
                     </button>
                   </div>
                 </div>
-              ))
+                );
+              })
             )}
           </div>
         )}
@@ -399,7 +424,10 @@ function AdminModal({
             {filteredComments.length === 0 ? (
               <p className="admin-empty">Không có bình luận phù hợp.</p>
             ) : (
-              filteredComments.map((c) => (
+              filteredComments.map((c) => {
+                const cHistoryCount = Array.isArray(c.editHistory) ? c.editHistory.length : 0;
+                const hasCommentHistory = Boolean(c.editedAt || cHistoryCount > 0);
+                return (
                 <div key={c.id} className="admin-row">
                   <div className="admin-row-main">
                     <div className="admin-row-head">
@@ -407,6 +435,23 @@ function AdminModal({
                       <small>
                         Bài #{c.postId}: {c.postSnippet}
                       </small>
+                      {hasCommentHistory && (
+                        <button
+                          type="button"
+                          className="edited-history-btn"
+                          onClick={() =>
+                            onViewEditHistory?.({
+                              kind: "comment",
+                              author: c.author,
+                              currentContent: c.text || "",
+                              currentAt: c.editedAt || c.createdAt || c.time,
+                              history: Array.isArray(c.editHistory) ? c.editHistory : [],
+                            })
+                          }
+                        >
+                          Đã chỉnh sửa{cHistoryCount > 0 ? ` (${cHistoryCount})` : ""}
+                        </button>
+                      )}
                     </div>
                     <p className="admin-row-text">{c.text}</p>
                   </div>
@@ -423,7 +468,8 @@ function AdminModal({
                     </button>
                   </div>
                 </div>
-              ))
+                );
+              })
             )}
           </div>
         )}
@@ -497,6 +543,10 @@ function AdminModal({
                         ? selectedConversation.userA
                         : selectedConversation.userB;
                     const isA = msg.sender_id === selectedConversation.userA.id;
+                    const msgHistoryCount = Array.isArray(msg.edit_history)
+                      ? msg.edit_history.length
+                      : 0;
+                    const hasMsgHistory = Boolean(msg.edited_at || msgHistoryCount > 0);
                     return (
                       <div
                         key={msg.id}
@@ -506,6 +556,25 @@ function AdminModal({
                           <div className="admin-row-head">
                             <strong>{sender.display_name}</strong>
                             <small>{formatTime(msg.created_at)}</small>
+                            {hasMsgHistory && (
+                              <button
+                                type="button"
+                                className="edited-history-btn"
+                                onClick={() =>
+                                  onViewEditHistory?.({
+                                    kind: "message",
+                                    author: sender.display_name,
+                                    currentContent: msg.content || "",
+                                    currentAt: msg.edited_at || msg.created_at,
+                                    history: Array.isArray(msg.edit_history)
+                                      ? msg.edit_history
+                                      : [],
+                                  })
+                                }
+                              >
+                                Đã chỉnh sửa{msgHistoryCount > 0 ? ` (${msgHistoryCount})` : ""}
+                              </button>
+                            )}
                           </div>
                           <p className="admin-row-text">{msg.content}</p>
                         </div>
@@ -526,7 +595,11 @@ function AdminModal({
               <p className="admin-empty">Chưa có cuộc trò chuyện nào.</p>
             ) : (
               <div className="admin-list">
-                {filteredConversations.map((conv) => (
+                {filteredConversations.map((conv) => {
+                  const editedCount = conv.messages.filter(
+                    (m) => m.edited_at || (Array.isArray(m.edit_history) && m.edit_history.length > 0)
+                  ).length;
+                  return (
                   <button
                     key={conv.pairKey}
                     type="button"
@@ -553,7 +626,10 @@ function AdminModal({
                           {conv.userA.display_name} ↔ {conv.userB.display_name}
                         </strong>
                         <small>
-                          {conv.messages.length} tin nhắn · {formatTime(conv.lastMessage.created_at)}
+                          {conv.messages.length} tin nhắn
+                          {editedCount > 0 ? ` · ${editedCount} đã sửa` : ""}
+                          {" · "}
+                          {formatTime(conv.lastMessage.created_at)}
                         </small>
                       </div>
                       <p className="admin-row-text">
@@ -562,7 +638,8 @@ function AdminModal({
                     </div>
                     <span className="switch-tag">Xem chi tiết →</span>
                   </button>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
