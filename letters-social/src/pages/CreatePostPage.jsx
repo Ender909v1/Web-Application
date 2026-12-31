@@ -438,23 +438,23 @@ export default function CreatePostPage({
             )}
 
             {mediaItems.length > 0 && (
-              <div className="preview-media-grid">
+              <div className="media-preview-grid">
                 {mediaItems.map((item) => (
-                  <div key={item.id} className="preview-media-tile">
+                  <div key={item.id} className="media-preview-cell">
                     {item.type === "video" ? (
                       <video
                         src={item.previewUrl}
-                        className="preview-media-thumb"
+                        className="media-preview-el"
                         controls
                         muted
                         playsInline
                       />
                     ) : (
-                      <img src={item.previewUrl} alt="Xem trước" className="preview-media-thumb" />
+                      <img src={item.previewUrl} alt="Xem trước" className="media-preview-el" />
                     )}
                     <button
                       type="button"
-                      className="preview-media-remove"
+                      className="remove-image-btn"
                       onClick={() => removeMediaItem(item.id)}
                       aria-label="Xóa tệp đính kèm"
                     >
@@ -473,7 +473,7 @@ export default function CreatePostPage({
 
             <button
               type="submit"
-              className="primary-submit-btn"
+              className="primary-btn"
               disabled={busy || currentUser.isBanned}
             >
               {busy ? "Đang đăng bài..." : "Đăng bài viết"}

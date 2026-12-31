@@ -967,10 +967,12 @@ button.comment-toggle-btn--active {
   font-size: 0.92rem;
   font-weight: 700;
   cursor: pointer;
+  transition: background 0.16s ease, transform 0.12s ease;
 }
 
 .primary-btn:hover:not(:disabled) {
   background: #1d4ed8;
+  transform: translateY(-1px);
 }
 
 .primary-btn:disabled {
@@ -3581,7 +3583,7 @@ html[data-theme="dark"] .toolbar-btn--primary,
 html[data-theme="dark"] .mini-action-btn--primary,
 html[data-theme="dark"] .admin-tab--active,
 html[data-theme="dark"] .modal-tab--active,
-html[data-theme="dark"] .primary-submit-btn,
+html[data-theme="dark"] .primary-btn,
 html[data-theme="dark"] .comment-submit-btn,
 html[data-theme="dark"] .chat-send-btn,
 html[data-theme="dark"] .chat-bubble--mine,
@@ -3598,13 +3600,18 @@ html[data-theme="dark"] button.like-btn--liked {
 
 html[data-theme="dark"] .toolbar-btn--primary:hover,
 html[data-theme="dark"] .mini-action-btn--primary:hover,
-html[data-theme="dark"] .primary-submit-btn:hover,
+html[data-theme="dark"] .primary-btn:hover:not(:disabled),
 html[data-theme="dark"] .comment-submit-btn:hover:not(:disabled),
 html[data-theme="dark"] .chat-send-btn:hover:not(:disabled),
 html[data-theme="dark"] .footer-feedback-btn:hover:not(:disabled),
 html[data-theme="dark"] button.like-btn--liked:hover {
   background: #1d4ed8;
   border-color: #1d4ed8;
+}
+
+html[data-theme="dark"] .primary-btn:disabled {
+  background: #3f3f46;
+  color: #a1a1aa;
 }
 
 html[data-theme="dark"] .switch-toggle input:checked + .switch-slider {
