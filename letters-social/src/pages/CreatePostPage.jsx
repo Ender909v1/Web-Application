@@ -244,7 +244,7 @@ export default function CreatePostPage({
             <div className="spa-location-hint">
               <span>Chưa chọn vị trí đính kèm.</span>
               <Link to="/map" className="mini-action-btn nav-cta-link">
-                Chọn trên trang Bản đồ (/map)
+                Chọn trên trang Bản đồ
               </Link>
             </div>
           )}

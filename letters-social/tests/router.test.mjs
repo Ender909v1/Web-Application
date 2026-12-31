@@ -123,7 +123,7 @@ describe("Buổi 10 React Router SPA Navigation & Pages", () => {
       )
     );
     assert.match(html, /Trợ giúp/);
-    assert.match(html, /\/map/);
-    assert.match(html, /\/create/);
+    assert.match(html, /href="\/map"/);
+    assert.match(html, /href="\/create"/);
   });
 });

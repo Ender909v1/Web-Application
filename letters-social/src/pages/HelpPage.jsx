@@ -2,12 +2,12 @@ import { Link } from "react-router-dom";
 
 const FAQ_ITEMS = [
   {
-    q: "Làm sao gắn vị trí từ trang Bản đồ (/map) vào bài viết mới?",
-    a: "Mở trang Bản đồ (/map), tìm địa điểm hoặc nhấn trực tiếp lên bản đồ để chọn tọa độ, sau đó nhấn nút 'Dùng vị trí này đăng bài' để sang /create. Vị trí sẽ tự động được gắn sẵn vào bài viết mới.",
+    q: "Làm sao gắn vị trí từ trang Bản đồ vào bài viết mới?",
+    a: "Mở trang Bản đồ, tìm địa điểm hoặc nhấn trực tiếp lên bản đồ để chọn tọa độ, sau đó nhấn nút 'Dùng vị trí này đăng bài' để sang trang Đăng bài. Vị trí sẽ tự động được gắn sẵn vào bài viết mới.",
   },
   {
-    q: "Chuyển giữa các trang /, /create, /map, /profile, /about có bị mất State không?",
-    a: "Không. Nhờ React Router (SPA) và việc giữ State bài viết ở component App, khi bạn chuyển trang nội bộ bằng Link/NavLink hoặc nút Back/Forward của trình duyệt, các thao tác Like, lọc chủ đề và bài viết đều được giữ nguyên.",
+    q: "Chuyển giữa các trang có bị mất dữ liệu đang xem không?",
+    a: "Không. Nhờ React Router (SPA) và việc giữ State bài viết ở component App, khi bạn chuyển giữa Trang chủ, Đăng bài, Bản đồ, Hồ sơ, Giới thiệu hoặc bấm nút Back/Forward của trình duyệt, các thao tác Like, lọc chủ đề và bài viết đều được giữ nguyên.",
   },
   {
     q: "Vì sao Refresh toàn trang (F5) có thể làm mất dữ liệu nếu không có Database?",
@@ -52,19 +52,19 @@ export default function HelpPage({ canShowFeedback = false, onOpenFeedback }) {
 
         <div className="spa-inline-actions">
           <Link to="/" className="mini-action-btn mini-action-btn--active nav-cta-link">
-            Trang chủ (/)
+            Trang chủ
           </Link>
           <Link to="/create" className="mini-action-btn nav-cta-link">
-            Đăng bài (/create)
+            Đăng bài
           </Link>
           <Link to="/map" className="mini-action-btn nav-cta-link">
-            Bản đồ (/map)
+            Bản đồ
           </Link>
           <Link to="/profile" className="mini-action-btn nav-cta-link">
-            Hồ sơ (/profile)
+            Hồ sơ
           </Link>
           <Link to="/about" className="mini-action-btn nav-cta-link">
-            Nhà phát triển (/about)
+            Nhà phát triển
           </Link>
         </div>
       </div>

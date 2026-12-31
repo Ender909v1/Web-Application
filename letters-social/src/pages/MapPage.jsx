@@ -47,7 +47,7 @@ export default function MapPage({
               </p>
               <div className="spa-inline-actions">
                 <Link to="/create" className="mini-action-btn mini-action-btn--primary nav-cta-link">
-                  Gắn vào bài viết (/create)
+                  Gắn vào bài viết
                 </Link>
                 <button
                   type="button"
