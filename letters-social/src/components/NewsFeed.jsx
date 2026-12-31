@@ -4,6 +4,7 @@ import PostCard from "./PostCard";
 function NewsFeed({
   posts,
   currentUser,
+  highlightedPostId = null,
   onLike,
   onAddComment,
   onRequireAuth,
@@ -32,6 +33,9 @@ function NewsFeed({
           key={post.id}
           post={post}
           currentUser={currentUser}
+          isHighlighted={
+            highlightedPostId !== null && String(highlightedPostId) === String(post.id)
+          }
           onLike={onLike}
           onAddComment={onAddComment}
           onRequireAuth={onRequireAuth}

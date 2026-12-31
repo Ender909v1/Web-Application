@@ -60,6 +60,7 @@ function CommentIcon() {
 function PostCard({
   post,
   currentUser,
+  isHighlighted = false,
   onLike,
   onAddComment,
   onRequireAuth,
@@ -107,7 +108,10 @@ function PostCard({
   }
 
   return (
-    <article className="post-card">
+    <article
+      id={`post-${post.id}`}
+      className={`post-card ${isHighlighted ? "post-card--highlighted" : ""}`}
+    >
       <div className="post-meta">
         <button
           type="button"

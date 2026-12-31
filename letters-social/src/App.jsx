@@ -10,6 +10,7 @@ import FeedbackModal from "./components/FeedbackModal";
 import UserProfileModal from "./components/UserProfileModal";
 import LeftSidebar from "./components/LeftSidebar";
 import FriendsSidebar from "./components/FriendsSidebar";
+import NotificationsView from "./components/NotificationsView";
 import PeopleView from "./components/PeopleView";
 import SettingsView from "./components/SettingsView";
 import ChatBox from "./components/ChatBox";
@@ -97,6 +98,7 @@ function App() {
   const [profiles, setProfiles] = useState([]);
   const [followingIds, setFollowingIds] = useState(() => new Set());
   const [friendships, setFriendships] = useState([]);
+  const [notifications, setNotifications] = useState([]);
 
   const [dbPosts, setDbPosts] = useState(() => makeFallbackPosts());
   const [apiPosts, setApiPosts] = useState([]);
@@ -106,7 +108,9 @@ function App() {
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState("");
 
-  const [activeTab, setActiveTab] = useState("home"); // "home" | "search" | "people" | "liked" | "followed" | "settings"
+  const [activeTab, setActiveTab] = useState("home"); // "home" | "search" | "notifications" | "people" | "liked" | "followed" | "settings"
+  const [peopleSubTab, setPeopleSubTab] = useState("all"); // "all" | "incoming" | "outgoing"
+  const [highlightedPostId, setHighlightedPostId] = useState(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [showFeed, setShowFeed] = useState(true);
@@ -144,12 +148,28 @@ function App() {
     [profiles, friendIds]
   );
 
-  const pendingIncomingCount = useMemo(() => {
-    if (!currentUser) return 0;
-    return friendships.filter(
-      (f) => f.addressee_id === currentUser.id && f.status === "pending"
-    ).length;
-  }, [friendships, currentUser]);
+  const incomingFriendRequests = useMemo(() => {
+    if (!currentUser) return [];
+    return friendships
+      .filter((f) => f.addressee_id === currentUser.id && f.status === "pending")
+      .map((f) => ({
+        friendship: f,
+        profile: profiles.find((p) => p.id === f.requester_id),
+      }))
+      .filter((item) => item.profile);
+  }, [friendships, profiles, currentUser]);
+
+  const pendingIncomingCount = incomingFriendRequests.length;
+
+  const visibleNotifications = useMemo(
+    () => (currentUser ? notifications : []),
+    [currentUser, notifications]
+  );
+
+  const unreadNotificationsCount = useMemo(
+    () => visibleNotifications.filter((n) => !n.is_read).length,
+    [visibleNotifications]
+  );
 
   const likedPostsCount = useMemo(
     () => posts.filter((p) => p.liked).length,
@@ -296,6 +316,7 @@ function App() {
           setCurrentUser(null);
           setFollowingIds(new Set());
           setFriendships([]);
+          setNotifications([]);
           setActiveChatUser(null);
         }
         return;
@@ -390,6 +411,81 @@ function App() {
     loadSocialGraph();
     return () => {
       active = false;
+    };
+  }, [currentUser?.id]);
+
+  // Load notifications & subscribe realtime
+  useEffect(() => {
+    if (!isSupabaseConfigured || !supabase || !currentUser?.id) return;
+    let active = true;
+
+    async function loadNotifications() {
+      const { data, error: notifErr } = await supabase
+        .from("notifications")
+        .select("*")
+        .eq("user_id", currentUser.id)
+        .order("created_at", { ascending: false })
+        .limit(60);
+
+      if (!active || notifErr || !Array.isArray(data)) return;
+      setNotifications(data);
+    }
+
+    loadNotifications();
+
+    const channel = supabase
+      .channel(`notifications:${currentUser.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "notifications",
+          filter: `user_id=eq.${currentUser.id}`,
+        },
+        (payload) => {
+          const row = payload.new;
+          if (!row) return;
+          setNotifications((prev) =>
+            prev.some((n) => n.id === row.id) ? prev : [row, ...prev]
+          );
+        }
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "notifications",
+          filter: `user_id=eq.${currentUser.id}`,
+        },
+        (payload) => {
+          const row = payload.new;
+          if (!row) return;
+          setNotifications((prev) =>
+            prev.map((n) => (n.id === row.id ? row : n))
+          );
+        }
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "DELETE",
+          schema: "public",
+          table: "notifications",
+          filter: `user_id=eq.${currentUser.id}`,
+        },
+        (payload) => {
+          const oldRow = payload.old;
+          if (!oldRow?.id) return;
+          setNotifications((prev) => prev.filter((n) => n.id !== oldRow.id));
+        }
+      )
+      .subscribe();
+
+    return () => {
+      active = false;
+      supabase.removeChannel(channel);
     };
   }, [currentUser?.id]);
 
@@ -663,6 +759,91 @@ function App() {
     }
   }
 
+  async function createNotification({
+    targetUserId,
+    type,
+    postId = null,
+    message = "",
+  }) {
+    if (
+      !supabase ||
+      !currentUser ||
+      !targetUserId ||
+      targetUserId === currentUser.id
+    ) {
+      return;
+    }
+    await supabase.from("notifications").insert({
+      user_id: targetUserId,
+      actor_id: currentUser.id,
+      actor_name: currentUser.displayName,
+      actor_avatar_url: currentUser.avatarUrl || null,
+      actor_avatar_color: currentUser.avatarColor || "#2563eb",
+      type,
+      post_id: postId,
+      message: (message || "").slice(0, 140),
+      is_read: false,
+    });
+  }
+
+  async function handleMarkNotificationRead(notifId) {
+    if (!currentUser) return;
+    setNotifications((prev) =>
+      prev.map((n) => (n.id === notifId ? { ...n, is_read: true } : n))
+    );
+    if (supabase) {
+      await supabase
+        .from("notifications")
+        .update({ is_read: true })
+        .eq("id", notifId)
+        .eq("user_id", currentUser.id);
+    }
+  }
+
+  async function handleMarkAllNotificationsRead() {
+    if (!currentUser) return;
+    setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
+    if (supabase) {
+      await supabase
+        .from("notifications")
+        .update({ is_read: true })
+        .eq("user_id", currentUser.id)
+        .eq("is_read", false);
+    }
+  }
+
+  async function handleDeleteNotification(notifId) {
+    if (!currentUser) return;
+    setNotifications((prev) => prev.filter((n) => n.id !== notifId));
+    if (supabase) {
+      await supabase
+        .from("notifications")
+        .delete()
+        .eq("id", notifId)
+        .eq("user_id", currentUser.id);
+    }
+  }
+
+  function handleOpenPostFromNotification(postId) {
+    setActiveTab("search");
+    setSearchQuery("");
+    setSelectedTopic("Tất cả");
+    setLikedOnly(false);
+    setShowFeed(true);
+    setHighlightedPostId(postId);
+    setTimeout(() => {
+      const el = document.getElementById(`post-${postId}`);
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+    }, 80);
+    setTimeout(() => {
+      setHighlightedPostId((prev) =>
+        String(prev) === String(postId) ? null : prev
+      );
+    }, 3000);
+  }
+
   async function handleToggleFollow(targetUserId) {
     if (!currentUser) {
       requireAuth("Đăng nhập để theo dõi người dùng.");
@@ -685,9 +866,12 @@ function App() {
         .eq("follower_id", currentUser.id)
         .eq("following_id", targetUserId);
     } else {
-      await supabase
+      const { error: followErr } = await supabase
         .from("follows")
         .upsert({ follower_id: currentUser.id, following_id: targetUserId });
+      if (!followErr) {
+        createNotification({ targetUserId, type: "follow" });
+      }
     }
   }
 
@@ -708,6 +892,7 @@ function App() {
       .single();
     if (!err && data) {
       setFriendships((prev) => [...prev, data]);
+      createNotification({ targetUserId, type: "friend_request" });
     }
   }
 
@@ -721,6 +906,10 @@ function App() {
       .single();
     if (!err && data) {
       setFriendships((prev) => prev.map((f) => (f.id === friendshipId ? data : f)));
+      createNotification({
+        targetUserId: data.requester_id,
+        type: "friend_accepted",
+      });
     }
   }
 
@@ -740,6 +929,7 @@ function App() {
       await supabase.auth.signOut();
     }
     setCurrentUser(null);
+    setNotifications([]);
     setActiveChatUser(null);
   }
 
@@ -852,9 +1042,17 @@ function App() {
 
     if (supabase && target.dbId) {
       if (nextLiked) {
-        await supabase
+        const { error: likeErr } = await supabase
           .from("post_likes")
           .upsert({ post_id: target.dbId, liker_key: likerKey });
+        if (!likeErr && target.userId && target.userId !== currentUser.id) {
+          createNotification({
+            targetUserId: target.userId,
+            type: "like",
+            postId: target.dbId,
+            message: target.content || "Bài viết có ảnh/video",
+          });
+        }
       } else {
         await supabase
           .from("post_likes")
@@ -936,6 +1134,14 @@ function App() {
               : post
           )
         );
+        if (target.userId && target.userId !== currentUser.id) {
+          createNotification({
+            targetUserId: target.userId,
+            type: "comment",
+            postId: target.dbId,
+            message: trimmed,
+          });
+        }
       }
     }
   }
@@ -1063,9 +1269,8 @@ function App() {
         <LeftSidebar
           activeTab={activeTab}
           onSelectTab={setActiveTab}
+          unreadNotificationsCount={unreadNotificationsCount}
           pendingRequestsCount={pendingIncomingCount}
-          likedCount={likedPostsCount}
-          followingCount={followingIds.size}
           mobileOpen={mobileNavOpen}
           onCloseMobile={() => setMobileNavOpen(false)}
         />
@@ -1081,12 +1286,33 @@ function App() {
             </button>
           </div>
 
+          {activeTab === "notifications" && (
+            <NotificationsView
+              currentUser={currentUser}
+              notifications={visibleNotifications}
+              profiles={profiles}
+              posts={posts}
+              onMarkRead={handleMarkNotificationRead}
+              onMarkAllRead={handleMarkAllNotificationsRead}
+              onDeleteNotification={handleDeleteNotification}
+              onOpenPost={handleOpenPostFromNotification}
+              onViewProfile={(target) => setViewingProfile(target)}
+              onOpenFriendRequests={() => {
+                setPeopleSubTab("incoming");
+                setActiveTab("people");
+              }}
+              onOpenAuth={() => requireAuth("Đăng nhập để xem thông báo.")}
+            />
+          )}
+
           {activeTab === "people" && (
             <PeopleView
               currentUser={currentUser}
               profiles={profiles}
               friendships={friendships}
               followingIds={followingIds}
+              subTab={peopleSubTab}
+              onChangeSubTab={setPeopleSubTab}
               onToggleFollow={handleToggleFollow}
               onSendFriendRequest={handleSendFriendRequest}
               onAcceptFriendRequest={handleAcceptFriendRequest}
@@ -1253,6 +1479,7 @@ function App() {
                 <NewsFeed
                   posts={displayedPosts}
                   currentUser={currentUser}
+                  highlightedPostId={highlightedPostId}
                   onLike={handleLike}
                   onAddComment={handleAddComment}
                   onRequireAuth={() => requireAuth("Đăng nhập hoặc đăng ký để bình luận.")}
@@ -1267,10 +1494,16 @@ function App() {
         <FriendsSidebar
           currentUser={currentUser}
           friends={acceptedFriends}
-          pendingIncomingCount={pendingIncomingCount}
+          incomingRequests={incomingFriendRequests}
           activeChatUserId={activeChatUser?.id || null}
           onOpenChat={(peer) => setActiveChatUser(peer)}
-          onOpenPeople={() => setActiveTab("people")}
+          onAcceptFriendRequest={handleAcceptFriendRequest}
+          onRemoveFriendship={handleRemoveFriendship}
+          onViewProfile={(target) => setViewingProfile(target)}
+          onOpenPeople={() => {
+            setPeopleSubTab("all");
+            setActiveTab("people");
+          }}
           onOpenAuth={() => requireAuth("Đăng nhập để xem danh sách bạn bè.")}
         />
       </div>

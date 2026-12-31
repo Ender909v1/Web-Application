@@ -11,6 +11,8 @@ function PeopleView({
   profiles,
   friendships,
   followingIds,
+  subTab = "all",
+  onChangeSubTab,
   onToggleFollow,
   onSendFriendRequest,
   onAcceptFriendRequest,
@@ -24,11 +26,14 @@ function PeopleView({
 
   const others = profiles.filter((p) => !currentUser || p.id !== currentUser.id);
   const q = query.trim().toLowerCase();
-  const filtered = others.filter(
-    (p) =>
-      (p.display_name || "").toLowerCase().includes(q) ||
-      (p.bio || "").toLowerCase().includes(q)
-  );
+
+  function matchesQuery(profile) {
+    if (!q) return true;
+    return (
+      (profile.display_name || "").toLowerCase().includes(q) ||
+      (profile.bio || "").toLowerCase().includes(q)
+    );
+  }
 
   function getRelation(userId) {
     if (!currentUser) return { state: "none", row: null };
@@ -53,11 +58,25 @@ function PeopleView({
         .filter((item) => item.profile)
     : [];
 
+  const outgoingRequests = currentUser
+    ? friendships
+        .filter((f) => f.requester_id === currentUser.id && f.status === "pending")
+        .map((f) => ({
+          friendship: f,
+          profile: profiles.find((p) => p.id === f.addressee_id),
+        }))
+        .filter((item) => item.profile)
+    : [];
+
+  const filteredAll = others.filter(matchesQuery);
+  const filteredIncoming = incomingRequests.filter(({ profile }) => matchesQuery(profile));
+  const filteredOutgoing = outgoingRequests.filter(({ profile }) => matchesQuery(profile));
+
   return (
     <section className="panel-view">
       <div className="panel-head">
         <h2>Mọi người ({others.length})</h2>
-        <p className="panel-sub">Tìm bạn, theo dõi và gửi lời mời kết bạn.</p>
+        <p className="panel-sub">Tìm bạn, theo dõi và quản lý lời mời kết bạn.</p>
       </div>
 
       {!currentUser && (
@@ -69,11 +88,57 @@ function PeopleView({
         </div>
       )}
 
-      {incomingRequests.length > 0 && (
-        <div className="requests-box">
-          <h3>Lời mời kết bạn ({incomingRequests.length})</h3>
+      <div className="sub-tabs" role="tablist" aria-label="Danh mục mọi người">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={subTab === "all"}
+          className={`sub-tab-btn ${subTab === "all" ? "sub-tab-btn--active" : ""}`}
+          onClick={() => onChangeSubTab("all")}
+        >
+          Tất cả ({others.length})
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={subTab === "incoming"}
+          className={`sub-tab-btn ${subTab === "incoming" ? "sub-tab-btn--active" : ""}`}
+          onClick={() => onChangeSubTab("incoming")}
+        >
+          Lời mời đến ({incomingRequests.length})
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={subTab === "outgoing"}
+          className={`sub-tab-btn ${subTab === "outgoing" ? "sub-tab-btn--active" : ""}`}
+          onClick={() => onChangeSubTab("outgoing")}
+        >
+          Đang gửi lời mời ({outgoingRequests.length})
+        </button>
+      </div>
+
+      <input
+        type="text"
+        className="view-search-input"
+        placeholder="Tìm theo tên hoặc giới thiệu..."
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        aria-label="Tìm mọi người"
+      />
+
+      {chatWarning && <p className="api-error">{chatWarning}</p>}
+
+      {subTab === "incoming" && (
+        filteredIncoming.length === 0 ? (
+          <p className="empty-feed">
+            {incomingRequests.length === 0
+              ? "Không có lời mời kết bạn nào đang chờ."
+              : "Không tìm thấy lời mời phù hợp."}
+          </p>
+        ) : (
           <div className="people-list">
-            {incomingRequests.map(({ friendship, profile }) => (
+            {filteredIncoming.map(({ friendship, profile }) => (
               <div key={friendship.id} className="person-card">
                 <button
                   type="button"
@@ -118,129 +183,174 @@ function PeopleView({
               </div>
             ))}
           </div>
-        </div>
+        )
       )}
 
-      <input
-        type="text"
-        className="view-search-input"
-        placeholder="Tìm theo tên hoặc giới thiệu..."
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        aria-label="Tìm mọi người"
-      />
-
-      {chatWarning && <p className="api-error">{chatWarning}</p>}
-
-      {filtered.length === 0 ? (
-        <p className="empty-feed">Không tìm thấy người dùng nào.</p>
-      ) : (
-        <div className="people-list">
-          {filtered.map((person) => {
-            const rel = getRelation(person.id);
-            const isFollowing = followingIds.has(person.id);
-            const canChat = rel.state === "friends" || person.allow_stranger_dm !== false;
-
-            return (
-              <div key={person.id} className="person-card">
+      {subTab === "outgoing" && (
+        filteredOutgoing.length === 0 ? (
+          <p className="empty-feed">
+            {outgoingRequests.length === 0
+              ? "Bạn chưa gửi lời mời kết bạn nào."
+              : "Không tìm thấy lời mời đang gửi phù hợp."}
+          </p>
+        ) : (
+          <div className="people-list">
+            {filteredOutgoing.map(({ friendship, profile }) => (
+              <div key={friendship.id} className="person-card">
                 <button
                   type="button"
                   className="person-info-btn"
                   onClick={() =>
                     onViewProfile({
-                      userId: person.id,
-                      name: person.display_name,
-                      avatarUrl: person.avatar_url,
-                      avatarColor: person.avatar_color,
+                      userId: profile.id,
+                      name: profile.display_name,
+                      avatarUrl: profile.avatar_url,
+                      avatarColor: profile.avatar_color,
                     })
                   }
                 >
-                  {person.avatar_url ? (
-                    <img src={person.avatar_url} alt={person.display_name} className="avatar avatar--img" />
+                  {profile.avatar_url ? (
+                    <img src={profile.avatar_url} alt={profile.display_name} className="avatar avatar--img" />
                   ) : (
-                    <span className="avatar" style={{ background: person.avatar_color || "#2563eb" }}>
-                      {getInitials(person.display_name)}
+                    <span className="avatar" style={{ background: profile.avatar_color || "#2563eb" }}>
+                      {getInitials(profile.display_name)}
                     </span>
                   )}
                   <span className="person-meta">
                     <strong>
-                      {person.display_name}
-                      {person.role === "admin" && <span className="admin-pill"> ADMIN</span>}
+                      {profile.display_name}
+                      {profile.role === "admin" && <span className="admin-pill"> ADMIN</span>}
                     </strong>
-                    <small>{person.bio || "Thành viên Letters Social Mini"}</small>
+                    <small>Đang chờ phản hồi lời mời kết bạn</small>
                   </span>
                 </button>
-
                 <div className="person-actions">
                   <button
                     type="button"
-                    className={`mini-action-btn ${isFollowing ? "mini-action-btn--active" : ""}`}
-                    onClick={() => onToggleFollow(person.id)}
+                    className="admin-del-btn"
+                    onClick={() => onRemoveFriendship(friendship.id)}
                   >
-                    {isFollowing ? "Đang theo dõi" : "+ Theo dõi"}
-                  </button>
-
-                  {rel.state === "none" && (
-                    <button
-                      type="button"
-                      className="mini-action-btn mini-action-btn--primary"
-                      onClick={() => onSendFriendRequest(person.id)}
-                    >
-                      Kết bạn
-                    </button>
-                  )}
-                  {rel.state === "outgoing" && (
-                    <button
-                      type="button"
-                      className="mini-action-btn"
-                      onClick={() => onRemoveFriendship(rel.row.id)}
-                    >
-                      Đã gửi lời mời
-                    </button>
-                  )}
-                  {rel.state === "incoming" && (
-                    <button
-                      type="button"
-                      className="admin-ok-btn"
-                      onClick={() => onAcceptFriendRequest(rel.row.id)}
-                    >
-                      Chấp nhận
-                    </button>
-                  )}
-                  {rel.state === "friends" && (
-                    <button
-                      type="button"
-                      className="mini-action-btn mini-action-btn--friend"
-                      onClick={() => onRemoveFriendship(rel.row.id)}
-                      title="Nhấn để hủy kết bạn"
-                    >
-                      ✓ Bạn bè
-                    </button>
-                  )}
-
-                  <button
-                    type="button"
-                    className="mini-action-btn"
-                    onClick={() => {
-                      if (!currentUser) {
-                        onOpenAuth();
-                        return;
-                      }
-                      if (!canChat) {
-                        setChatWarning("You can't chat with this person");
-                        return;
-                      }
-                      setChatWarning("");
-                      onStartChat(person);
-                    }}
-                  >
-                    Nhắn tin
+                    Hủy lời mời
                   </button>
                 </div>
               </div>
-            );
-          })}
-        </div>
+            ))}
+          </div>
+        )
+      )}
+
+      {subTab === "all" && (
+        filteredAll.length === 0 ? (
+          <p className="empty-feed">Không tìm thấy người dùng nào.</p>
+        ) : (
+          <div className="people-list">
+            {filteredAll.map((person) => {
+              const rel = getRelation(person.id);
+              const isFollowing = followingIds.has(person.id);
+              const canChat = rel.state === "friends" || person.allow_stranger_dm !== false;
+
+              return (
+                <div key={person.id} className="person-card">
+                  <button
+                    type="button"
+                    className="person-info-btn"
+                    onClick={() =>
+                      onViewProfile({
+                        userId: person.id,
+                        name: person.display_name,
+                        avatarUrl: person.avatar_url,
+                        avatarColor: person.avatar_color,
+                      })
+                    }
+                  >
+                    {person.avatar_url ? (
+                      <img src={person.avatar_url} alt={person.display_name} className="avatar avatar--img" />
+                    ) : (
+                      <span className="avatar" style={{ background: person.avatar_color || "#2563eb" }}>
+                        {getInitials(person.display_name)}
+                      </span>
+                    )}
+                    <span className="person-meta">
+                      <strong>
+                        {person.display_name}
+                        {person.role === "admin" && <span className="admin-pill"> ADMIN</span>}
+                      </strong>
+                      <small>{person.bio || "Thành viên Letters Social Mini"}</small>
+                    </span>
+                  </button>
+
+                  <div className="person-actions">
+                    <button
+                      type="button"
+                      className={`mini-action-btn ${isFollowing ? "mini-action-btn--active" : ""}`}
+                      onClick={() => onToggleFollow(person.id)}
+                    >
+                      {isFollowing ? "Đang theo dõi" : "+ Theo dõi"}
+                    </button>
+
+                    {rel.state === "none" && (
+                      <button
+                        type="button"
+                        className="mini-action-btn mini-action-btn--primary"
+                        onClick={() => onSendFriendRequest(person.id)}
+                      >
+                        Kết bạn
+                      </button>
+                    )}
+                    {rel.state === "outgoing" && (
+                      <button
+                        type="button"
+                        className="mini-action-btn"
+                        onClick={() => onRemoveFriendship(rel.row.id)}
+                        title="Nhấn để hủy lời mời"
+                      >
+                        Đang gửi lời mời
+                      </button>
+                    )}
+                    {rel.state === "incoming" && (
+                      <button
+                        type="button"
+                        className="admin-ok-btn"
+                        onClick={() => onAcceptFriendRequest(rel.row.id)}
+                      >
+                        Chấp nhận
+                      </button>
+                    )}
+                    {rel.state === "friends" && (
+                      <button
+                        type="button"
+                        className="mini-action-btn mini-action-btn--friend"
+                        onClick={() => onRemoveFriendship(rel.row.id)}
+                        title="Nhấn để hủy kết bạn"
+                      >
+                        ✓ Bạn bè
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      className="mini-action-btn"
+                      onClick={() => {
+                        if (!currentUser) {
+                          onOpenAuth();
+                          return;
+                        }
+                        if (!canChat) {
+                          setChatWarning("You can't chat with this person");
+                          return;
+                        }
+                        setChatWarning("");
+                        onStartChat(person);
+                      }}
+                    >
+                      Nhắn tin
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )
       )}
     </section>
   );

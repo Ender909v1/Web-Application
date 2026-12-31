@@ -20,6 +20,18 @@ function NavIcon({ id, active }) {
           <path d="m20 20-3.8-3.8" />
         </svg>
       );
+    case "notifications":
+      return active ? (
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true">
+          <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9Z" />
+          <path d="M10.27 20a2 2 0 0 0 3.46 0h-3.46Z" />
+        </svg>
+      ) : (
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
+          <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+        </svg>
+      );
     case "people":
       return active ? (
         <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true">
@@ -63,6 +75,7 @@ function NavIcon({ id, active }) {
 const NAV_ITEMS = [
   { id: "home", label: "Home" },
   { id: "search", label: "Search" },
+  { id: "notifications", label: "Notifications" },
   { id: "people", label: "People" },
   { id: "liked", label: "Liked" },
   { id: "followed", label: "Followed" },
@@ -72,9 +85,8 @@ const NAV_ITEMS = [
 function LeftSidebar({
   activeTab,
   onSelectTab,
-  pendingRequestsCount,
-  likedCount,
-  followingCount,
+  unreadNotificationsCount = 0,
+  pendingRequestsCount = 0,
   mobileOpen,
   onCloseMobile,
 }) {
@@ -104,12 +116,10 @@ function LeftSidebar({
           {NAV_ITEMS.map((item) => {
             const isActive = activeTab === item.id;
             let badge = null;
-            if (item.id === "people" && pendingRequestsCount > 0) {
-              badge = pendingRequestsCount;
-            } else if (item.id === "liked" && likedCount > 0) {
-              badge = likedCount;
-            } else if (item.id === "followed" && followingCount > 0) {
-              badge = followingCount;
+            if (item.id === "notifications" && unreadNotificationsCount > 0) {
+              badge = unreadNotificationsCount > 99 ? "99+" : unreadNotificationsCount;
+            } else if (item.id === "people" && pendingRequestsCount > 0) {
+              badge = pendingRequestsCount > 99 ? "99+" : pendingRequestsCount;
             }
 
             return (
