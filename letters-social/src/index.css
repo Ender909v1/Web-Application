@@ -3490,10 +3490,25 @@ html[data-theme="dark"] .setting-row {
   border-color: #1f2937;
 }
 
+.composer-mini-tools .emote-popover {
+  top: calc(100% + 6px);
+  bottom: auto;
+  right: 0;
+  left: auto;
+  max-width: calc(100vw - 48px);
+}
+
 /* Responsive 3-column breakpoints */
-@media (max-width: 1120px) {
+@media (max-width: 1200px) {
   .social-layout {
-    grid-template-columns: 210px minmax(0, 1fr);
+    grid-template-columns: 200px minmax(0, 1fr) 240px;
+    gap: 14px;
+  }
+}
+
+@media (max-width: 960px) {
+  .social-layout {
+    grid-template-columns: 190px minmax(0, 1fr);
   }
 
   .right-sidebar {
