@@ -1,8 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import mapboxgl from "mapbox-gl";
-import "mapbox-gl/dist/mapbox-gl.css";
-import MapboxGeocoder from "@mapbox/mapbox-gl-geocoder";
-import "@mapbox/mapbox-gl-geocoder/dist/mapbox-gl-geocoder.css";
 import * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 
@@ -247,57 +243,76 @@ function MapView({ onLocationChange, initialLocation = null }) {
     const { coords: startCenter, zoom: startZoom } = initialCenterRef.current;
 
     if (token) {
-      const map = new mapboxgl.Map({
-        accessToken: token,
-        container: containerRef.current,
-        style: "mapbox://styles/mapbox/streets-v12",
-        center: startCenter,
-        zoom: startZoom,
-      });
-      mapRef.current = map;
-      map.addControl(new mapboxgl.NavigationControl());
+      let cancelled = false;
+      let cleanup = () => {};
 
-      const marker = new mapboxgl.Marker({ color: "#e63946" })
-        .setLngLat(startCenter)
-        .addTo(map);
-      markerRef.current = marker;
+      Promise.all([
+        import("mapbox-gl"),
+        import("mapbox-gl/dist/mapbox-gl.css"),
+        import("@mapbox/mapbox-gl-geocoder"),
+        import("@mapbox/mapbox-gl-geocoder/dist/mapbox-gl-geocoder.css"),
+      ]).then(([mapboxMod, , geocoderMod]) => {
+        if (cancelled || !containerRef.current) return;
+        const mapboxgl = mapboxMod.default || mapboxMod;
+        const MapboxGeocoder = geocoderMod.default || geocoderMod;
 
-      const geocoder = new MapboxGeocoder({
-        accessToken: token,
-        mapboxgl,
-        marker: false,
-        placeholder: "Tìm địa điểm...",
-      });
-      map.addControl(geocoder, "top-left");
+        const map = new mapboxgl.Map({
+          accessToken: token,
+          container: containerRef.current,
+          style: "mapbox://styles/mapbox/streets-v12",
+          center: startCenter,
+          zoom: startZoom,
+        });
+        mapRef.current = map;
+        map.addControl(new mapboxgl.NavigationControl());
 
-      function handleGeocoderResult(event) {
-        const center = event.result?.center;
-        if (!center) return;
-        const [lng, lat] = center;
-        const name = shortPlaceName(event.result?.place_name || "");
-        marker.setLngLat([lng, lat]);
-        callbackRef.current?.({ lng, lat, name });
-      }
-      geocoder.on("result", handleGeocoderResult);
+        const marker = new mapboxgl.Marker({ color: "#e63946" })
+          .setLngLat(startCenter)
+          .addTo(map);
+        markerRef.current = marker;
 
-      async function selectPoint(event) {
-        const { lng, lat } = event.lngLat;
-        marker.setLngLat([lng, lat]);
-        callbackRef.current?.({ lng, lat, name: "" });
-        const name = await reverseGeocode(lat, lng);
-        if (name) {
+        const geocoder = new MapboxGeocoder({
+          accessToken: token,
+          mapboxgl,
+          marker: false,
+          placeholder: "Tìm địa điểm...",
+        });
+        map.addControl(geocoder, "top-left");
+
+        function handleGeocoderResult(event) {
+          const center = event.result?.center;
+          if (!center) return;
+          const [lng, lat] = center;
+          const name = shortPlaceName(event.result?.place_name || "");
+          marker.setLngLat([lng, lat]);
           callbackRef.current?.({ lng, lat, name });
         }
-      }
-      map.on("click", selectPoint);
+        geocoder.on("result", handleGeocoderResult);
+
+        async function selectPoint(event) {
+          const { lng, lat } = event.lngLat;
+          marker.setLngLat([lng, lat]);
+          callbackRef.current?.({ lng, lat, name: "" });
+          const name = await reverseGeocode(lat, lng);
+          if (name) {
+            callbackRef.current?.({ lng, lat, name });
+          }
+        }
+        map.on("click", selectPoint);
+
+        cleanup = () => {
+          geocoder.off("result", handleGeocoderResult);
+          map.off("click", selectPoint);
+          marker.remove();
+          map.remove();
+          mapRef.current = null;
+          markerRef.current = null;
+        };
+      });
 
       return () => {
-        geocoder.off("result", handleGeocoderResult);
-        map.off("click", selectPoint);
-        marker.remove();
-        map.remove();
-        mapRef.current = null;
-        markerRef.current = null;
+        cancelled = true;
+        cleanup();
       };
     }
 

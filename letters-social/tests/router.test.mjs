@@ -20,6 +20,7 @@ describe("Buổi 10 React Router SPA Navigation & Pages", () => {
   before(async () => {
     vite = await createServer({
       root: projectRoot,
+      cacheDir: path.join(projectRoot, "node_modules/.vite-test"),
       logLevel: "silent",
       server: { middlewareMode: true },
       appType: "custom",
