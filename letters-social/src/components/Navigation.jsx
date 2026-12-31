@@ -120,15 +120,15 @@ const PRIMARY_NAV_ITEMS = [
   { id: "people", to: "/people", label: "Mọi người" },
   { id: "liked", to: "/liked", label: "Đã thích" },
   { id: "followed", to: "/followed", label: "Đang theo dõi" },
-];
-
-const SECONDARY_NAV_ITEMS = [
   { id: "create", to: "/create", label: "Đăng bài" },
   { id: "map", to: "/map", label: "Bản đồ" },
   { id: "profile", to: "/profile", label: "Hồ sơ" },
+  { id: "settings", to: "/settings", label: "Cài đặt" },
+];
+
+const SECONDARY_NAV_ITEMS = [
   { id: "about", to: "/about", label: "Giới thiệu" },
   { id: "help", to: "/help", label: "Trợ giúp" },
-  { id: "settings", to: "/settings", label: "Cài đặt" },
 ];
 
 export default function Navigation({
