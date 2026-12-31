@@ -15,6 +15,7 @@ export default function ProfilePage({
   followingCount = 0,
   friendsCount = 0,
   onOpenAccount,
+  onLogout,
   onOpenAuth,
   onViewImage,
 }) {
@@ -131,11 +132,20 @@ export default function ProfilePage({
             className="toolbar-btn toolbar-btn--primary"
             onClick={onOpenAccount}
           >
-            Chỉnh sửa hồ sơ & Quản lý bài viết
+            Chỉnh sửa hồ sơ & Quản lý tài khoản
           </button>
           <Link to="/create" className="toolbar-btn nav-cta-link">
             + Đăng bài mới
           </Link>
+          {onLogout && (
+            <button
+              type="button"
+              className="admin-del-btn"
+              onClick={onLogout}
+            >
+              Đăng xuất
+            </button>
+          )}
         </div>
       </div>
 

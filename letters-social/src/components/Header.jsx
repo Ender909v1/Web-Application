@@ -1,17 +1,10 @@
 import { useEffect, useState } from "react";
 import { canShowFeedbackButton } from "../utils/feedbackPolicy";
 
-function getInitials(name) {
-  const parts = (name || "G").trim().split(/\s+/);
-  if (parts.length === 1) return parts[0][0].toUpperCase();
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-}
-
 function Header({
   currentUser,
   friendsCount = 0,
   onOpenAuth,
-  onOpenAccount,
   onOpenCreatePost,
   onOpenAdmin,
   onOpenFeedback,
@@ -43,23 +36,6 @@ function Header({
   }
 
   const showFeedback = canShowFeedbackButton(currentUser);
-
-  const userAvatar = currentUser ? (
-    currentUser.avatarUrl ? (
-      <img
-        src={currentUser.avatarUrl}
-        alt={currentUser.displayName}
-        className="header-avatar header-avatar--img"
-      />
-    ) : (
-      <span
-        className="header-avatar"
-        style={{ background: currentUser.avatarColor || "#1d4ed8" }}
-      >
-        {getInitials(currentUser.displayName)}
-      </span>
-    )
-  ) : null;
 
   return (
     <>
@@ -107,19 +83,7 @@ function Header({
               + Đăng bài
             </button>
 
-            {currentUser ? (
-              <button
-                type="button"
-                className="header-user-pill"
-                onClick={onOpenAccount}
-                title="Quản lý & chuyển tài khoản"
-              >
-                {userAvatar}
-                <span className="header-user-name">
-                  {currentUser.displayName}
-                </span>
-              </button>
-            ) : (
+            {!currentUser && (
               <button
                 type="button"
                 className="header-btn header-btn--login"
@@ -177,23 +141,7 @@ function Header({
             className="header-mobile-menu"
             aria-label="Menu di động"
           >
-            {currentUser ? (
-              <button
-                type="button"
-                className="header-mobile-user"
-                onClick={() => handleAction(onOpenAccount)}
-              >
-                {userAvatar}
-                <span className="header-mobile-user-info">
-                  <span className="header-mobile-user-name">
-                    {currentUser.displayName}
-                  </span>
-                  <span className="header-mobile-user-sub">
-                    Quản lý & chuyển tài khoản
-                  </span>
-                </span>
-              </button>
-            ) : (
+            {!currentUser && (
               <button
                 type="button"
                 className="header-btn header-btn--login header-mobile-btn"

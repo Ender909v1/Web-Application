@@ -1733,7 +1733,6 @@ function App() {
           setPendingModal(null);
           setOpenModal("auth");
         }}
-        onOpenAccount={() => setOpenModal("account")}
         onOpenCreatePost={handleOpenCreatePost}
         onOpenAdmin={() => setOpenModal("admin")}
         onOpenFeedback={handleOpenFeedback}
@@ -1830,6 +1829,7 @@ function App() {
                   followingCount={followingIds.size}
                   friendsCount={acceptedFriends.length}
                   onOpenAccount={() => setOpenModal("account")}
+                  onLogout={handleLogout}
                   onOpenAuth={() => requireAuth("Đăng nhập để xem và chỉnh sửa hồ sơ cá nhân.")}
                   onViewImage={(url) => setViewingImage(url)}
                 />
