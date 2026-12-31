@@ -4865,3 +4865,35 @@ html[data-theme="dark"] .right-search-input::placeholder,
 html[data-theme="dark"] .view-search-input::placeholder {
   color: #71717a;
 }
+
+
+/* Clickable links inside posts, comments, bio, and chat */
+.post-link {
+  color: #2563eb;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.post-link:hover {
+  color: #1d4ed8;
+}
+
+.post-link--on-primary,
+.post-link--on-primary:hover {
+  color: #ffffff;
+}
+
+html[data-theme="dark"] .post-link {
+  color: #60a5fa;
+}
+
+html[data-theme="dark"] .post-link:hover {
+  color: #93c5fd;
+}
+
+html[data-theme="dark"] .post-link--on-primary,
+html[data-theme="dark"] .post-link--on-primary:hover {
+  color: #ffffff;
+}

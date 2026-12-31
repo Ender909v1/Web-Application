@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "../lib/supabase";
 import EmotePicker from "./EmotePicker";
+import RichText from "./RichText";
 
 function getInitials(name) {
   const parts = (name || "U").trim().split(/\s+/);
@@ -148,7 +149,12 @@ function ChatBox({ currentUser, peer, onClose }) {
                 className={`chat-bubble-row ${mine ? "chat-bubble-row--mine" : ""}`}
               >
                 <div className={`chat-bubble ${mine ? "chat-bubble--mine" : ""}`}>
-                  <p>{msg.content}</p>
+                  <p>
+                    <RichText
+                      text={msg.content}
+                      linkClassName={mine ? "post-link post-link--on-primary" : "post-link"}
+                    />
+                  </p>
                   <span>{formatMsgTime(msg.created_at)}</span>
                 </div>
               </div>

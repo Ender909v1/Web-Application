@@ -1,6 +1,8 @@
 import { useRef, useState } from "react";
 import { getPostTextStyle, normalizePostMedia } from "../utils/postFormat";
+import { sliceSafePreview } from "../utils/linkify";
 import EmotePicker from "./EmotePicker";
+import RichText from "./RichText";
 
 const AVATAR_COLORS = [
   "#2563eb",
@@ -195,7 +197,7 @@ function PostCard({
               {isReply && c.replyToAuthor && (
                 <span className="comment-reply-mention">@{c.replyToAuthor} </span>
               )}
-              {c.text}
+              <RichText text={c.text} />
             </p>
           </div>
           <div className="comment-footer-actions">
@@ -253,7 +255,9 @@ function PostCard({
       {content && (
         <div className="post-content-wrap">
           <p className="post-content" style={customTextStyle}>
-            {expanded || !isLongPost ? content : content.slice(0, 120) + "..."}
+            <RichText
+              text={expanded || !isLongPost ? content : sliceSafePreview(content, 120)}
+            />
           </p>
           {isLongPost && (
             <button

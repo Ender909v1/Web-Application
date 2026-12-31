@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
 import { getPostTextStyle, normalizePostMedia } from "../utils/postFormat";
+import RichText from "./RichText";
 
 function getInitials(name) {
   const parts = (name || "U").trim().split(/\s+/);
@@ -150,9 +151,13 @@ function UserProfileModal({
               </div>
 
               <p className="profile-popup-bio">
-                {loading
-                  ? "Đang tải..."
-                  : bio || "Thành viên Letters Social Mini"}
+                {loading ? (
+                  "Đang tải..."
+                ) : bio ? (
+                  <RichText text={bio} />
+                ) : (
+                  "Thành viên Letters Social Mini"
+                )}
               </p>
 
               <div className="profile-popup-stats">
@@ -262,7 +267,7 @@ function UserProfileModal({
                         className="profile-wall-post-text"
                         style={getPostTextStyle(post.textStyle)}
                       >
-                        {post.content}
+                        <RichText text={post.content} />
                       </p>
                     )}
                     {post.location && (
