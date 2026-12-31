@@ -151,18 +151,12 @@ function App() {
     [profiles, friendIds]
   );
 
-  const incomingFriendRequests = useMemo(() => {
-    if (!currentUser) return [];
-    return friendships
-      .filter((f) => f.addressee_id === currentUser.id && f.status === "pending")
-      .map((f) => ({
-        friendship: f,
-        profile: profiles.find((p) => p.id === f.requester_id),
-      }))
-      .filter((item) => item.profile);
-  }, [friendships, profiles, currentUser]);
-
-  const pendingIncomingCount = incomingFriendRequests.length;
+  const pendingIncomingCount = useMemo(() => {
+    if (!currentUser) return 0;
+    return friendships.filter(
+      (f) => f.addressee_id === currentUser.id && f.status === "pending"
+    ).length;
+  }, [friendships, currentUser]);
 
   const visibleNotifications = useMemo(
     () => (currentUser ? notifications : []),
@@ -1535,12 +1529,8 @@ function App() {
         <FriendsSidebar
           currentUser={currentUser}
           friends={acceptedFriends}
-          incomingRequests={incomingFriendRequests}
           activeChatUserId={activeChatUser?.id || null}
           onOpenChat={(peer) => setActiveChatUser(peer)}
-          onAcceptFriendRequest={handleAcceptFriendRequest}
-          onRemoveFriendship={handleRemoveFriendship}
-          onViewProfile={(target) => setViewingProfile(target)}
           onOpenPeople={() => {
             setPeopleSubTab("all");
             setActiveTab("people");

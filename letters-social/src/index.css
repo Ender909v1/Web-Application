@@ -3523,9 +3523,7 @@ html[data-theme="dark"] .footer-feedback-btn,
 html[data-theme="dark"] .map-search-btn,
 html[data-theme="dark"] .style-flag-btn--active,
 html[data-theme="dark"] .left-nav-badge,
-html[data-theme="dark"] .right-tab-badge,
 html[data-theme="dark"] .notif-new-badge,
-html[data-theme="dark"] .right-req-accept,
 html[data-theme="dark"] button.like-btn--liked {
   background: #059669;
   border-color: #059669;
@@ -3538,7 +3536,6 @@ html[data-theme="dark"] .primary-submit-btn:hover,
 html[data-theme="dark"] .comment-submit-btn:hover:not(:disabled),
 html[data-theme="dark"] .chat-send-btn:hover:not(:disabled),
 html[data-theme="dark"] .footer-feedback-btn:hover:not(:disabled),
-html[data-theme="dark"] .right-req-accept:hover,
 html[data-theme="dark"] button.like-btn--liked:hover {
   background: #047857;
   border-color: #047857;
@@ -4117,125 +4114,6 @@ html[data-theme="dark"] .admin-conv-btn:hover {
   color: #ef4444;
 }
 
-/* Right Sidebar Tabs (Bạn bè / Lời mời) */
-.right-tabs {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
-  margin-top: 8px;
-  padding: 3px;
-  border-radius: 10px;
-  background: #f1f5f9;
-}
-
-.right-tab-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 6px 8px;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: #475569;
-  font-family: inherit;
-  font-size: 0.82rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
-}
-
-.right-tab-btn:hover {
-  color: #0f172a;
-}
-
-.right-tab-btn--active {
-  background: #ffffff;
-  color: #0f172a;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
-}
-
-.right-tab-badge {
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
-  border-radius: 999px;
-  background: #2563eb;
-  color: #ffffff;
-  font-size: 0.7rem;
-  font-weight: 700;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.right-requests-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.right-request-item {
-  padding: 9px;
-  border-radius: 12px;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.right-request-user {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  border: 0;
-  padding: 0;
-  background: transparent;
-  text-align: left;
-  font-family: inherit;
-  cursor: pointer;
-  width: 100%;
-}
-
-.right-request-actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
-}
-
-.right-req-accept,
-.right-req-decline {
-  padding: 5px 8px;
-  border-radius: 8px;
-  border: 0;
-  font-family: inherit;
-  font-size: 0.76rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.right-req-accept {
-  background: #2563eb;
-  color: #ffffff;
-}
-
-.right-req-accept:hover {
-  background: #1d4ed8;
-}
-
-.right-req-decline {
-  background: #e2e8f0;
-  color: #334155;
-}
-
-.right-req-decline:hover {
-  background: #cbd5e1;
-}
-
 /* Highlighted post when navigated from notification */
 .post-card--highlighted {
   border-color: #2563eb;
@@ -4306,33 +4184,6 @@ html[data-theme="dark"] .notif-read-btn {
 
 html[data-theme="dark"] .notif-read-btn:hover {
   background: rgba(16, 185, 129, 0.18);
-}
-
-html[data-theme="dark"] .right-tabs {
-  background: #1e1e22;
-}
-
-html[data-theme="dark"] .right-tab-btn {
-  color: #a1a1aa;
-}
-
-html[data-theme="dark"] .right-tab-btn--active {
-  background: #141417;
-  color: #f4f4f5;
-}
-
-html[data-theme="dark"] .right-request-item {
-  background: #1e1e22;
-  border-color: #2e2e35;
-}
-
-html[data-theme="dark"] .right-req-decline {
-  background: #27272c;
-  color: #e4e4e7;
-}
-
-html[data-theme="dark"] .right-req-decline:hover {
-  background: #3f3f46;
 }
 
 html[data-theme="dark"] .post-card--highlighted {
