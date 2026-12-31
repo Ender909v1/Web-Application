@@ -14,7 +14,7 @@ export const FONT_SIZES = [
 ];
 
 export const TEXT_COLORS = [
-  "#1e293b",
+  "default",
   "#2563eb",
   "#dc2626",
   "#059669",
@@ -26,7 +26,7 @@ export const TEXT_COLORS = [
 export const DEFAULT_TEXT_STYLE = {
   fontFamily: "default",
   fontSize: "md",
-  color: "#1e293b",
+  color: "default",
   bold: false,
   italic: false,
   underline: false,
@@ -37,12 +37,16 @@ const FAMILY_MAP = new Map(FONT_FAMILIES.map((f) => [f.value, f.css]));
 const SIZE_MAP = new Map(FONT_SIZES.map((s) => [s.value, s.css]));
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 
+export function isDefaultColor(color) {
+  return !color || color === "default" || color.toLowerCase() === "#1e293b";
+}
+
 export function isDefaultTextStyle(style) {
   if (!style) return true;
   return (
     (style.fontFamily || "default") === "default" &&
     (style.fontSize || "md") === "md" &&
-    (style.color || "#1e293b").toLowerCase() === "#1e293b" &&
+    isDefaultColor(style.color) &&
     !style.bold &&
     !style.italic &&
     !style.underline &&
@@ -61,7 +65,11 @@ export function getPostTextStyle(textStyle) {
   if (sizeCss && textStyle.fontSize !== "md") {
     style.fontSize = sizeCss;
   }
-  if (typeof textStyle.color === "string" && HEX_COLOR_RE.test(textStyle.color)) {
+  if (
+    typeof textStyle.color === "string" &&
+    !isDefaultColor(textStyle.color) &&
+    HEX_COLOR_RE.test(textStyle.color)
+  ) {
     style.color = textStyle.color;
   }
   if (textStyle.bold) style.fontWeight = 700;

@@ -4835,3 +4835,33 @@ html[data-theme="dark"] .mobile-bottom-badge {
 .home-load-more-btn {
   padding: 10px 20px;
 }
+
+
+/* Theme-adaptive default post text swatch & crisp white dark-mode input text */
+.color-swatch--auto {
+  background: #1e293b;
+}
+
+html[data-theme="dark"] .color-swatch--auto {
+  background: #ffffff;
+  border-color: #71717a;
+}
+
+html[data-theme="dark"] .field input,
+html[data-theme="dark"] .field textarea,
+html[data-theme="dark"] .comment-input,
+html[data-theme="dark"] .chat-input,
+html[data-theme="dark"] .right-search-input,
+html[data-theme="dark"] .view-search-input {
+  color: #ffffff;
+  caret-color: #ffffff;
+}
+
+html[data-theme="dark"] .field input::placeholder,
+html[data-theme="dark"] .field textarea::placeholder,
+html[data-theme="dark"] .comment-input::placeholder,
+html[data-theme="dark"] .chat-input::placeholder,
+html[data-theme="dark"] .right-search-input::placeholder,
+html[data-theme="dark"] .view-search-input::placeholder {
+  color: #71717a;
+}

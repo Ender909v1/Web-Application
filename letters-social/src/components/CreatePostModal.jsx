@@ -279,20 +279,27 @@ function CreatePostModal({ currentUser, onCreatePost, onClose }) {
 
                 <div className="style-toolbar-row">
                   <div className="style-color-group">
-                    {TEXT_COLORS.map((color) => (
-                      <button
-                        key={color}
-                        type="button"
-                        className={`color-swatch color-swatch--sm ${textStyle.color.toLowerCase() === color ? "color-swatch--active" : ""}`}
-                        style={{ background: color }}
-                        onClick={() => updateStyle({ color })}
-                        aria-label={`Màu chữ ${color}`}
-                      />
-                    ))}
+                    {TEXT_COLORS.map((color) => {
+                      const isAuto = color === "default";
+                      const isSelected = isAuto
+                        ? !textStyle.color || textStyle.color === "default"
+                        : textStyle.color.toLowerCase() === color;
+                      return (
+                        <button
+                          key={color}
+                          type="button"
+                          className={`color-swatch color-swatch--sm ${isAuto ? "color-swatch--auto" : ""} ${isSelected ? "color-swatch--active" : ""}`}
+                          style={isAuto ? undefined : { background: color }}
+                          onClick={() => updateStyle({ color })}
+                          aria-label={isAuto ? "Màu chữ mặc định theo giao diện" : `Màu chữ ${color}`}
+                          title={isAuto ? "Mặc định (đen ở Light / trắng ở Dark)" : color}
+                        />
+                      );
+                    })}
                     <label className="custom-color-wrap" title="Chọn màu bất kỳ">
                       <input
                         type="color"
-                        value={textStyle.color}
+                        value={/^#[0-9a-fA-F]{6}$/.test(textStyle.color) ? textStyle.color : "#2563eb"}
                         onChange={(e) => updateStyle({ color: e.target.value })}
                         aria-label="Màu chữ tùy chọn"
                       />
