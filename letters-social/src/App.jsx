@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Header from "./components/Header";
 import NewsFeed from "./components/NewsFeed";
 import Footer from "./components/Footer";
@@ -8,6 +8,11 @@ import CreatePostModal from "./components/CreatePostModal";
 import AdminModal from "./components/AdminModal";
 import FeedbackModal from "./components/FeedbackModal";
 import UserProfileModal from "./components/UserProfileModal";
+import LeftSidebar from "./components/LeftSidebar";
+import FriendsSidebar from "./components/FriendsSidebar";
+import PeopleView from "./components/PeopleView";
+import SettingsView from "./components/SettingsView";
+import ChatBox from "./components/ChatBox";
 import { initialPosts, TOPICS } from "./data/posts";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
 import { getPosts, sendPost } from "./services/postService";
@@ -15,8 +20,17 @@ import {
   canUseFeedback,
   validateFeedbackSubmission,
 } from "./utils/feedbackPolicy";
+import { rankHomePosts } from "./utils/feedRanker";
 
 const STORAGE_SAVED_EMAILS_KEY = "letters_social_saved_profiles_v1";
+const STORAGE_SETTINGS_KEY = "letters_social_settings_v1";
+
+const DEFAULT_SETTINGS = {
+  darkMode: false,
+  textSize: "md",
+  allowStrangerDm: true,
+  showApiPosts: true,
+};
 
 function formatNowTime(dateInput) {
   const d = dateInput ? new Date(dateInput) : new Date();
@@ -30,8 +44,12 @@ function makeFallbackPosts() {
   return initialPosts.map((post) => ({
     ...post,
     dbId: post.id,
+    createdAt: null,
     liked: false,
     imageUrl: null,
+    media: null,
+    textStyle: null,
+    location: null,
     authorAvatarUrl: null,
     avatarColor: null,
     comments: [],
@@ -71,7 +89,15 @@ function App() {
   const [savedProfiles, setSavedProfiles] = useState(() =>
     readJson(STORAGE_SAVED_EMAILS_KEY, [])
   );
+  const [settings, setSettings] = useState(() => ({
+    ...DEFAULT_SETTINGS,
+    ...readJson(STORAGE_SETTINGS_KEY, {}),
+  }));
   const [currentUser, setCurrentUser] = useState(null);
+  const [profiles, setProfiles] = useState([]);
+  const [followingIds, setFollowingIds] = useState(() => new Set());
+  const [friendships, setFriendships] = useState([]);
+
   const [dbPosts, setDbPosts] = useState(() => makeFallbackPosts());
   const [apiPosts, setApiPosts] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -79,26 +105,127 @@ function App() {
   const [reloadingApi, setReloadingApi] = useState(false);
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState("");
+
+  const [activeTab, setActiveTab] = useState("home"); // "home" | "search" | "people" | "liked" | "followed" | "settings"
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
   const [showFeed, setShowFeed] = useState(true);
   const [selectedTopic, setSelectedTopic] = useState("Tất cả");
   const [likedOnly, setLikedOnly] = useState(false);
+
   const [openModal, setOpenModal] = useState(null); // "auth" | "account" | "create" | "admin" | "feedback" | null
   const [viewingProfile, setViewingProfile] = useState(null);
   const [viewingImage, setViewingImage] = useState(null);
+  const [activeChatUser, setActiveChatUser] = useState(null);
   const [authNotice, setAuthNotice] = useState("");
   const [authInitialEmail, setAuthInitialEmail] = useState("");
   const [pendingModal, setPendingModal] = useState(null); // "create" | "feedback" | null
+  const [rankTimestamp] = useState(() => Date.now());
 
-  const posts = [...dbPosts, ...apiPosts];
-  const likerKey = currentUser ? `user:${currentUser.id}` : null;
-  const filteredPosts = posts.filter(
-    (post) =>
-      (selectedTopic === "Tất cả" || post.topic === selectedTopic) &&
-      (!likedOnly || post.liked)
+  const posts = useMemo(
+    () => (settings.showApiPosts !== false ? [...dbPosts, ...apiPosts] : dbPosts),
+    [dbPosts, apiPosts, settings.showApiPosts]
   );
-  const hasActiveFilter = selectedTopic !== "Tất cả" || likedOnly;
+  const likerKey = currentUser ? `user:${currentUser.id}` : null;
+
+  const friendIds = useMemo(() => {
+    const set = new Set();
+    if (!currentUser) return set;
+    for (const f of friendships) {
+      if (f.status !== "accepted") continue;
+      if (f.requester_id === currentUser.id) set.add(f.addressee_id);
+      else if (f.addressee_id === currentUser.id) set.add(f.requester_id);
+    }
+    return set;
+  }, [friendships, currentUser]);
+
+  const acceptedFriends = useMemo(
+    () => profiles.filter((p) => friendIds.has(p.id)),
+    [profiles, friendIds]
+  );
+
+  const pendingIncomingCount = useMemo(() => {
+    if (!currentUser) return 0;
+    return friendships.filter(
+      (f) => f.addressee_id === currentUser.id && f.status === "pending"
+    ).length;
+  }, [friendships, currentUser]);
+
+  const likedPostsCount = useMemo(
+    () => posts.filter((p) => p.liked).length,
+    [posts]
+  );
+
+  const homeRankedPosts = useMemo(
+    () =>
+      rankHomePosts(posts, {
+        currentUserId: currentUser?.id || null,
+        friendIds,
+        followingIds,
+        nowMs: rankTimestamp,
+      }),
+    [posts, currentUser?.id, friendIds, followingIds, rankTimestamp]
+  );
+
+  const chronologicalPosts = useMemo(() => {
+    return [...posts].sort((a, b) => {
+      const ta = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+      const tb = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+      return tb - ta;
+    });
+  }, [posts]);
+
+  const displayedPosts = useMemo(() => {
+    if (activeTab === "home") {
+      return homeRankedPosts.filter(
+        (post) =>
+          (selectedTopic === "Tất cả" || post.topic === selectedTopic) &&
+          (!likedOnly || post.liked)
+      );
+    }
+    if (activeTab === "search") {
+      const q = searchQuery.trim().toLowerCase();
+      return chronologicalPosts.filter((post) => {
+        if (selectedTopic !== "Tất cả" && post.topic !== selectedTopic) return false;
+        if (!q) return true;
+        return (
+          (post.content || "").toLowerCase().includes(q) ||
+          (post.author || "").toLowerCase().includes(q) ||
+          (post.topic || "").toLowerCase().includes(q) ||
+          (post.location?.name || "").toLowerCase().includes(q)
+        );
+      });
+    }
+    if (activeTab === "liked") {
+      return chronologicalPosts.filter((post) => post.liked);
+    }
+    if (activeTab === "followed") {
+      return chronologicalPosts.filter(
+        (post) => post.userId && followingIds.has(post.userId)
+      );
+    }
+    return [];
+  }, [
+    activeTab,
+    homeRankedPosts,
+    chronologicalPosts,
+    selectedTopic,
+    likedOnly,
+    searchQuery,
+    followingIds,
+  ]);
+
+  const hasActiveFilter =
+    selectedTopic !== "Tất cả" || likedOnly || (activeTab === "search" && searchQuery.trim() !== "");
 
   console.log("Render App");
+
+  // Apply Dark Mode & Text Size globally
+  useEffect(() => {
+    document.documentElement.dataset.theme = settings.darkMode ? "dark" : "light";
+    document.documentElement.dataset.fontSize = settings.textSize || "md";
+    writeJson(STORAGE_SETTINGS_KEY, settings);
+  }, [settings]);
 
   function rememberProfile(profile) {
     if (!profile?.email) return;
@@ -140,30 +267,37 @@ function App() {
     if (canUseFeedback(currentUser)) {
       setOpenModal("feedback");
     } else {
-      requireAuth("Đăng nhập hoặc đăng ký để gửi góp ý.", "feedback");
+      requireAuth("Đăng nhập hoặc đăng ký để gửi góp ý ứng dụng.", "feedback");
     }
   }
 
-  function handleAuthSuccess(result) {
+  function handleAuthSuccess(loggedInUser) {
     setAuthNotice("");
-    const next = pendingModal;
+    const nextModal = pendingModal;
     setPendingModal(null);
-    if (next === "create") {
+    if (nextModal === "create") {
       setOpenModal("create");
-    } else if (next === "feedback") {
-      setOpenModal(result?.isAdmin ? null : "feedback");
+    } else if (nextModal === "feedback") {
+      const isAdminAccount = loggedInUser?.app_metadata?.role === "admin";
+      setOpenModal(isAdminAccount ? null : "feedback");
     } else {
       setOpenModal(null);
     }
   }
 
+  // Load auth session & user profile
   useEffect(() => {
     if (!isSupabaseConfigured || !supabase) return;
     let active = true;
 
     async function loadProfile(user) {
       if (!user) {
-        if (active) setCurrentUser(null);
+        if (active) {
+          setCurrentUser(null);
+          setFollowingIds(new Set());
+          setFriendships([]);
+          setActiveChatUser(null);
+        }
         return;
       }
       const { data } = await supabase
@@ -185,9 +319,18 @@ function App() {
         avatarUrl: data?.avatar_url || null,
         isAdmin: user.app_metadata?.role === "admin",
         isBanned: Boolean(data?.is_banned),
+        allowStrangerDm: data?.allow_stranger_dm !== false,
       };
       setCurrentUser(profile);
       rememberProfile(profile);
+
+      if (data) {
+        setSettings((prev) => ({
+          ...prev,
+          ...(data.settings && typeof data.settings === "object" ? data.settings : {}),
+          allowStrangerDm: data.allow_stranger_dm !== false,
+        }));
+      }
     }
 
     supabase.auth.getSession().then(({ data }) => {
@@ -206,17 +349,62 @@ function App() {
     };
   }, []);
 
+  // Load all public profiles + current user's follows & friendships
+  useEffect(() => {
+    if (!isSupabaseConfigured || !supabase) return;
+    let active = true;
+
+    async function loadSocialGraph() {
+      const profilesRes = await supabase
+        .from("profiles")
+        .select("id, display_name, bio, avatar_color, avatar_url, role, is_banned, allow_stranger_dm")
+        .order("created_at", { ascending: false });
+
+      if (!active) return;
+      if (!profilesRes.error && Array.isArray(profilesRes.data)) {
+        setProfiles(profilesRes.data);
+      }
+
+      if (!currentUser?.id) return;
+
+      const [followsRes, friendsRes] = await Promise.all([
+        supabase
+          .from("follows")
+          .select("following_id")
+          .eq("follower_id", currentUser.id),
+        supabase
+          .from("friendships")
+          .select("*")
+          .or(`requester_id.eq.${currentUser.id},addressee_id.eq.${currentUser.id}`),
+      ]);
+
+      if (!active) return;
+      if (!followsRes.error && Array.isArray(followsRes.data)) {
+        setFollowingIds(new Set(followsRes.data.map((r) => r.following_id)));
+      }
+      if (!friendsRes.error && Array.isArray(friendsRes.data)) {
+        setFriendships(friendsRes.data);
+      }
+    }
+
+    loadSocialGraph();
+    return () => {
+      active = false;
+    };
+  }, [currentUser?.id]);
+
+  // Load posts from Supabase
   useEffect(() => {
     if (!isSupabaseConfigured || !supabase) return;
     let active = true;
 
     async function fetchFeed() {
-      const { data: rows, error } = await supabase
+      const { data: rows, error: fetchErr } = await supabase
         .from("posts")
         .select("*, comments(*), post_likes(liker_key)")
         .order("created_at", { ascending: false });
 
-      if (!active || error || !Array.isArray(rows)) return;
+      if (!active || fetchErr || !Array.isArray(rows)) return;
 
       const mapped = rows.map((row) => {
         const likesList = row.post_likes || [];
@@ -228,6 +416,7 @@ function App() {
           topic: row.topic || "Chia sẻ",
           avatarColor: row.author_avatar_color || null,
           authorAvatarUrl: row.author_avatar_url || null,
+          createdAt: row.created_at || null,
           time: formatNowTime(row.created_at),
           content: row.content,
           imageUrl: row.image_url || null,
@@ -262,7 +451,7 @@ function App() {
     };
   }, [likerKey]);
 
-  // Buổi 8: GET bài viết từ REST API (JSONPlaceholder) kèm AbortController
+  // Buổi 8: GET REST API posts with AbortController
   useEffect(() => {
     const controller = new AbortController();
     async function loadApiPosts() {
@@ -335,19 +524,22 @@ function App() {
 
   async function handleLogin({ email, password }) {
     if (!supabase) return { error: "Chưa cấu hình Supabase." };
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) return { error: translateAuthError(error.message, "login") };
-    return { isAdmin: data?.user?.app_metadata?.role === "admin" };
+    const { data, error: loginErr } = await supabase.auth.signInWithPassword({
+      email,
+      password,
+    });
+    if (loginErr) return { error: translateAuthError(loginErr.message, "login") };
+    return { user: data.user };
   }
 
   async function handleRegister({ email, password, displayName }) {
     if (!supabase) return { error: "Chưa cấu hình Supabase." };
-    const { data, error } = await supabase.auth.signUp({
+    const { data, error: regErr } = await supabase.auth.signUp({
       email,
       password,
       options: { data: { display_name: displayName } },
     });
-    if (error) return { error: translateAuthError(error.message, "register") };
+    if (regErr) return { error: translateAuthError(regErr.message, "register") };
     if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
       return { error: "Tài khoản đã tồn tại" };
     }
@@ -358,15 +550,15 @@ function App() {
         bio: "",
         avatar_color: "#2563eb",
         avatar_url: null,
+        allow_stranger_dm: true,
       });
     }
     if (!data.session) {
       return {
-        error:
-          "Đăng ký thành công! Vui lòng xác nhận email để đăng nhập.",
+        error: "Đăng ký thành công! Vui lòng xác nhận email để đăng nhập.",
       };
     }
-    return { isAdmin: data?.user?.app_metadata?.role === "admin" };
+    return { user: data.user };
   }
 
   async function handleUpdateProfile({ displayName, bio, avatarColor, avatarUrl, avatarFile }) {
@@ -376,14 +568,14 @@ function App() {
       finalAvatarUrl = await uploadImageToStorage(avatarFile, "avatars");
     }
 
-    const { error } = await supabase.from("profiles").upsert({
+    const { error: upsertErr } = await supabase.from("profiles").upsert({
       id: currentUser.id,
       display_name: displayName,
       bio,
       avatar_color: avatarColor,
       avatar_url: finalAvatarUrl,
     });
-    if (error) throw error;
+    if (upsertErr) throw upsertErr;
 
     const updated = {
       ...currentUser,
@@ -395,7 +587,14 @@ function App() {
     setCurrentUser(updated);
     rememberProfile(updated);
 
-    // Sync updated display name & avatar onto user's own posts and comments
+    setProfiles((prev) =>
+      prev.map((p) =>
+        p.id === currentUser.id
+          ? { ...p, display_name: displayName, bio, avatar_color: avatarColor, avatar_url: finalAvatarUrl }
+          : p
+      )
+    );
+
     await Promise.all([
       supabase
         .from("posts")
@@ -439,11 +638,109 @@ function App() {
     );
   }
 
+  async function handleChangeSettings(nextSettings) {
+    setSettings(nextSettings);
+    if (supabase && currentUser) {
+      await supabase
+        .from("profiles")
+        .update({
+          allow_stranger_dm: nextSettings.allowStrangerDm,
+          settings: {
+            darkMode: nextSettings.darkMode,
+            textSize: nextSettings.textSize,
+            showApiPosts: nextSettings.showApiPosts,
+          },
+        })
+        .eq("id", currentUser.id);
+
+      setProfiles((prev) =>
+        prev.map((p) =>
+          p.id === currentUser.id
+            ? { ...p, allow_stranger_dm: nextSettings.allowStrangerDm }
+            : p
+        )
+      );
+    }
+  }
+
+  async function handleToggleFollow(targetUserId) {
+    if (!currentUser) {
+      requireAuth("Đăng nhập để theo dõi người dùng.");
+      return;
+    }
+    if (!supabase || targetUserId === currentUser.id) return;
+
+    const already = followingIds.has(targetUserId);
+    setFollowingIds((prev) => {
+      const next = new Set(prev);
+      if (already) next.delete(targetUserId);
+      else next.add(targetUserId);
+      return next;
+    });
+
+    if (already) {
+      await supabase
+        .from("follows")
+        .delete()
+        .eq("follower_id", currentUser.id)
+        .eq("following_id", targetUserId);
+    } else {
+      await supabase
+        .from("follows")
+        .upsert({ follower_id: currentUser.id, following_id: targetUserId });
+    }
+  }
+
+  async function handleSendFriendRequest(targetUserId) {
+    if (!currentUser) {
+      requireAuth("Đăng nhập để gửi lời mời kết bạn.");
+      return;
+    }
+    if (!supabase || targetUserId === currentUser.id) return;
+    const { data, error: err } = await supabase
+      .from("friendships")
+      .insert({
+        requester_id: currentUser.id,
+        addressee_id: targetUserId,
+        status: "pending",
+      })
+      .select()
+      .single();
+    if (!err && data) {
+      setFriendships((prev) => [...prev, data]);
+    }
+  }
+
+  async function handleAcceptFriendRequest(friendshipId) {
+    if (!supabase || !currentUser) return;
+    const { data, error: err } = await supabase
+      .from("friendships")
+      .update({ status: "accepted" })
+      .eq("id", friendshipId)
+      .select()
+      .single();
+    if (!err && data) {
+      setFriendships((prev) => prev.map((f) => (f.id === friendshipId ? data : f)));
+    }
+  }
+
+  async function handleRemoveFriendship(friendshipId) {
+    if (!supabase || !currentUser) return;
+    const { error: err } = await supabase
+      .from("friendships")
+      .delete()
+      .eq("id", friendshipId);
+    if (!err) {
+      setFriendships((prev) => prev.filter((f) => f.id !== friendshipId));
+    }
+  }
+
   async function handleLogout() {
     if (supabase) {
       await supabase.auth.signOut();
     }
     setCurrentUser(null);
+    setActiveChatUser(null);
   }
 
   async function handleCreatePost({
@@ -500,6 +797,7 @@ function App() {
         topic: inserted.topic || topic || "Chia sẻ",
         avatarColor: inserted.author_avatar_color || currentUser.avatarColor,
         authorAvatarUrl: inserted.author_avatar_url || currentUser.avatarUrl,
+        createdAt: inserted.created_at || new Date().toISOString(),
         time: formatNowTime(inserted.created_at),
         content: inserted.content,
         imageUrl: inserted.image_url || firstImage,
@@ -732,13 +1030,19 @@ function App() {
     if (!check.ok) {
       throw new Error(check.error);
     }
-    const { error } = await supabase.from("feedback").insert({
+    const { error: fbErr } = await supabase.from("feedback").insert({
       user_id: currentUser.id,
       author: currentUser.displayName,
       message: check.message,
     });
-    if (error) throw error;
+    if (fbErr) throw fbErr;
   }
+
+  const isFeedTab =
+    activeTab === "home" ||
+    activeTab === "search" ||
+    activeTab === "liked" ||
+    activeTab === "followed";
 
   return (
     <>
@@ -755,124 +1059,231 @@ function App() {
         onOpenFeedback={handleOpenFeedback}
       />
 
-      <main className="page">
-        <div className="page-toolbar">
-          <div className="toolbar-group">
+      <div className="social-layout">
+        <LeftSidebar
+          activeTab={activeTab}
+          onSelectTab={setActiveTab}
+          pendingRequestsCount={pendingIncomingCount}
+          likedCount={likedPostsCount}
+          followingCount={followingIds.size}
+          mobileOpen={mobileNavOpen}
+          onCloseMobile={() => setMobileNavOpen(false)}
+        />
+
+        <main className="page center-column">
+          <div className="mobile-tab-bar">
             <button
               type="button"
               className="toolbar-btn"
-              onClick={() => setShowFeed((prev) => !prev)}
+              onClick={() => setMobileNavOpen(true)}
             >
-              {showFeed ? "Ẩn bảng tin" : "Hiện bảng tin"}
-            </button>
-
-            <button
-              type="button"
-              className="toolbar-btn"
-              onClick={handleReloadApi}
-              disabled={reloadingApi || loading}
-            >
-              {reloadingApi ? "Đang tải API..." : "Tải lại từ API"}
+              ☰ Mục ({activeTab})
             </button>
           </div>
 
-          <button
-            type="button"
-            className="toolbar-btn toolbar-btn--primary"
-            onClick={handleOpenCreatePost}
-          >
-            {openModal === "create" ? "Đóng biểu mẫu" : "+ Tạo bài viết"}
-          </button>
-        </div>
+          {activeTab === "people" && (
+            <PeopleView
+              currentUser={currentUser}
+              profiles={profiles}
+              friendships={friendships}
+              followingIds={followingIds}
+              onToggleFollow={handleToggleFollow}
+              onSendFriendRequest={handleSendFriendRequest}
+              onAcceptFriendRequest={handleAcceptFriendRequest}
+              onRemoveFriendship={handleRemoveFriendship}
+              onViewProfile={(target) => setViewingProfile(target)}
+              onStartChat={(peer) => setActiveChatUser(peer)}
+              onOpenAuth={() => requireAuth("Đăng nhập để kết bạn và nhắn tin.")}
+            />
+          )}
 
-        <div className="filter-bar">
-          <div className="filter-controls">
-            <label htmlFor="topic-filter" className="filter-label">
-              Chủ đề:
-              <select
-                id="topic-filter"
-                className="filter-select"
-                value={selectedTopic}
-                onChange={(e) => setSelectedTopic(e.target.value)}
-              >
-                <option value="Tất cả">Tất cả</option>
-                {TOPICS.map((t) => (
-                  <option key={t} value={t}>
-                    {t}
-                  </option>
-                ))}
-              </select>
-            </label>
+          {activeTab === "settings" && (
+            <SettingsView
+              currentUser={currentUser}
+              settings={settings}
+              onChangeSettings={handleChangeSettings}
+              onOpenAuth={() => requireAuth("Đăng nhập để lưu quyền nhắn tin.")}
+            />
+          )}
 
-            <label className="filter-checkbox">
-              <input
-                type="checkbox"
-                checked={likedOnly}
-                onChange={(e) => setLikedOnly(e.target.checked)}
-              />
-              <span>Chỉ xem bài đã thích</span>
-            </label>
-          </div>
+          {isFeedTab && (
+            <>
+              <div className="page-toolbar">
+                <div className="toolbar-group">
+                  <button
+                    type="button"
+                    className="toolbar-btn"
+                    onClick={() => setShowFeed((prev) => !prev)}
+                  >
+                    {showFeed ? "Ẩn bảng tin" : "Hiện bảng tin"}
+                  </button>
 
-          <div className="filter-meta">
-            <span className="filter-count">
-              Đang hiển thị <strong>{filteredPosts.length}/{posts.length}</strong> bài viết
-            </span>
-            {posts.length > 0 && (
-              <span className="source-counts">
-                Cục bộ/DB: <strong>{dbPosts.length}</strong> · API: <strong>{apiPosts.length}</strong>
-              </span>
-            )}
-            {hasActiveFilter && (
-              <button
-                type="button"
-                className="clear-filter-btn"
-                onClick={() => {
-                  setSelectedTopic("Tất cả");
-                  setLikedOnly(false);
-                }}
-              >
-                Xóa bộ lọc
-              </button>
-            )}
-          </div>
-        </div>
+                  {activeTab === "home" && (
+                    <button
+                      type="button"
+                      className="toolbar-btn"
+                      onClick={handleReloadApi}
+                      disabled={reloadingApi || loading}
+                    >
+                      {reloadingApi ? "Đang tải API..." : "Tải lại từ API"}
+                    </button>
+                  )}
+                </div>
 
-        {loading && (
-          <p className="api-status" role="status">
-            Đang tải bài viết từ API...
-          </p>
-        )}
-        {error && (
-          <p className="api-error" role="alert">
-            {error}. Đang dùng dữ liệu mẫu.
-          </p>
-        )}
-        {sending && (
-          <p className="api-status" role="status">
-            Đang gửi bài viết...
-          </p>
-        )}
-        {sendError && (
-          <p className="api-error" role="alert">
-            {sendError}
-          </p>
-        )}
+                <button
+                  type="button"
+                  className="toolbar-btn toolbar-btn--primary"
+                  onClick={handleOpenCreatePost}
+                >
+                  {openModal === "create" ? "Đóng biểu mẫu" : "+ Tạo bài viết"}
+                </button>
+              </div>
 
-        {showFeed && (
-          <NewsFeed
-            posts={filteredPosts}
-            currentUser={currentUser}
-            onLike={handleLike}
-            onAddComment={handleAddComment}
-            onRequireAuth={() => requireAuth("Đăng nhập hoặc đăng ký để bình luận.")}
-            onViewProfile={(target) => setViewingProfile(target)}
-            onViewImage={(url) => setViewingImage(url)}
-          />
-        )}
-      </main>
+              {activeTab === "home" && (
+                <p className="feed-mode-banner">
+                  <strong>Home</strong> · Chọn lọc bài mới, phổ biến và liên quan từ bạn bè / người bạn theo dõi
+                </p>
+              )}
+
+              {activeTab === "search" && (
+                <div className="search-tab-bar">
+                  <input
+                    type="text"
+                    className="view-search-input"
+                    placeholder="Tìm tất cả bài viết (mới nhất → cũ nhất) theo nội dung, tác giả, địa điểm..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    aria-label="Tìm bài viết"
+                  />
+                </div>
+              )}
+
+              {activeTab === "liked" && (
+                <p className="feed-mode-banner">
+                  <strong>Liked</strong> · Các bài viết bạn đã nhấn thích ({likedPostsCount})
+                </p>
+              )}
+
+              {activeTab === "followed" && (
+                <p className="feed-mode-banner">
+                  <strong>Followed</strong> · Bài viết từ {followingIds.size} người bạn đang theo dõi
+                </p>
+              )}
+
+              {(activeTab === "home" || activeTab === "search") && (
+                <div className="filter-bar">
+                  <div className="filter-controls">
+                    <label htmlFor="topic-filter" className="filter-label">
+                      Chủ đề:
+                      <select
+                        id="topic-filter"
+                        className="filter-select"
+                        value={selectedTopic}
+                        onChange={(e) => setSelectedTopic(e.target.value)}
+                      >
+                        <option value="Tất cả">Tất cả</option>
+                        {TOPICS.map((t) => (
+                          <option key={t} value={t}>
+                            {t}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+
+                    {activeTab === "home" && (
+                      <label className="filter-checkbox">
+                        <input
+                          type="checkbox"
+                          checked={likedOnly}
+                          onChange={(e) => setLikedOnly(e.target.checked)}
+                        />
+                        <span>Chỉ xem bài đã thích</span>
+                      </label>
+                    )}
+                  </div>
+
+                  <div className="filter-meta">
+                    <span className="filter-count">
+                      Đang hiển thị <strong>{displayedPosts.length}/{posts.length}</strong> bài viết
+                    </span>
+                    {posts.length > 0 && activeTab === "home" && (
+                      <span className="source-counts">
+                        Cục bộ/DB: <strong>{dbPosts.length}</strong> · API: <strong>{apiPosts.length}</strong>
+                      </span>
+                    )}
+                    {hasActiveFilter && (
+                      <button
+                        type="button"
+                        className="clear-filter-btn"
+                        onClick={() => {
+                          setSelectedTopic("Tất cả");
+                          setLikedOnly(false);
+                          setSearchQuery("");
+                        }}
+                      >
+                        Xóa bộ lọc
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {loading && (
+                <p className="api-status" role="status">
+                  Đang tải bài viết từ API...
+                </p>
+              )}
+              {error && (
+                <p className="api-error" role="alert">
+                  {error}. Đang dùng dữ liệu mẫu.
+                </p>
+              )}
+              {sending && (
+                <p className="api-status" role="status">
+                  Đang gửi bài viết...
+                </p>
+              )}
+              {sendError && (
+                <p className="api-error" role="alert">
+                  {sendError}
+                </p>
+              )}
+
+              {showFeed && (
+                <NewsFeed
+                  posts={displayedPosts}
+                  currentUser={currentUser}
+                  onLike={handleLike}
+                  onAddComment={handleAddComment}
+                  onRequireAuth={() => requireAuth("Đăng nhập hoặc đăng ký để bình luận.")}
+                  onViewProfile={(target) => setViewingProfile(target)}
+                  onViewImage={(url) => setViewingImage(url)}
+                />
+              )}
+            </>
+          )}
+        </main>
+
+        <FriendsSidebar
+          currentUser={currentUser}
+          friends={acceptedFriends}
+          pendingIncomingCount={pendingIncomingCount}
+          activeChatUserId={activeChatUser?.id || null}
+          onOpenChat={(peer) => setActiveChatUser(peer)}
+          onOpenPeople={() => setActiveTab("people")}
+          onOpenAuth={() => requireAuth("Đăng nhập để xem danh sách bạn bè.")}
+        />
+      </div>
 
       <Footer />
+
+      {activeChatUser && currentUser && (
+        <ChatBox
+          currentUser={currentUser}
+          peer={activeChatUser}
+          onClose={() => setActiveChatUser(null)}
+        />
+      )}
 
       {openModal === "auth" && (
         <AuthModal
@@ -945,6 +1356,15 @@ function App() {
         <UserProfileModal
           target={viewingProfile}
           posts={posts}
+          currentUser={currentUser}
+          friendships={friendships}
+          followingIds={followingIds}
+          onToggleFollow={handleToggleFollow}
+          onSendFriendRequest={handleSendFriendRequest}
+          onAcceptFriendRequest={handleAcceptFriendRequest}
+          onRemoveFriendship={handleRemoveFriendship}
+          onStartChat={(peer) => setActiveChatUser(peer)}
+          onRequireAuth={(msg) => requireAuth(msg)}
           onViewImage={(url) => setViewingImage(url)}
           onClose={() => setViewingProfile(null)}
         />
