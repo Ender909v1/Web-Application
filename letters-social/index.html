@@ -11,6 +11,18 @@
       rel="stylesheet"
     />
     <title>Letters Social Mini</title>
+    <script>
+      (function () {
+        try {
+          var rel = sessionStorage.getItem("letters_social_spa_redirect");
+          if (rel) {
+            sessionStorage.removeItem("letters_social_spa_redirect");
+            var base = "/Web-Application/letters-social/";
+            window.history.replaceState(null, "", base + rel.replace(/^\/+/, ""));
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

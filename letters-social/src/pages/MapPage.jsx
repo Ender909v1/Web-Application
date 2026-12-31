@@ -29,7 +29,10 @@ export default function MapPage({
         </div>
 
         <Suspense fallback={<p className="api-status">Đang tải bản đồ...</p>}>
-          <MapView onLocationChange={onChooseLocation} />
+          <MapView
+            initialLocation={selectedLocation}
+            onLocationChange={onChooseLocation}
+          />
         </Suspense>
 
         <div className="map-coords-row">

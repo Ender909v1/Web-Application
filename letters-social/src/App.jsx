@@ -360,8 +360,9 @@ function App() {
     followingIds,
   ]);
 
-  const hasActiveFilter =
-    selectedTopic !== "Tất cả" || likedOnly || (activeTab === "search" && searchQuery.trim() !== "");
+  const hasHomeFilter = selectedTopic !== "Tất cả" || likedOnly;
+  const hasSearchFilter =
+    selectedTopic !== "Tất cả" || searchQuery.trim() !== "";
 
   console.log("Render App");
 
@@ -471,9 +472,10 @@ function App() {
       return;
     }
     if (currentUser) {
+      if (normalizedPath === "/create") return;
       setOpenModal("create");
     } else {
-      requireAuth("Đăng nhập hoặc đăng ký để đăng bài viết.", "create");
+      requireAuth("Đăng nhập hoặc đăng ký để đăng bài viết.", normalizedPath === "/create" ? null : "create");
     }
   }
 
@@ -1653,13 +1655,12 @@ function App() {
           <span className="filter-count">
             Đang hiển thị <strong>{displayedPosts.length}/{posts.length}</strong> bài viết
           </span>
-          {hasActiveFilter && (
+          {hasSearchFilter && (
             <button
               type="button"
               className="clear-filter-btn"
               onClick={() => {
                 setSelectedTopic("Tất cả");
-                setLikedOnly(false);
                 setSearchQuery("");
               }}
             >
@@ -1785,11 +1786,10 @@ function App() {
                   setTopic={setSelectedTopic}
                   likedOnly={likedOnly}
                   setLikedOnly={setLikedOnly}
-                  hasActiveFilter={hasActiveFilter}
+                  hasActiveFilter={hasHomeFilter}
                   onClearFilters={() => {
                     setSelectedTopic("Tất cả");
                     setLikedOnly(false);
-                    setSearchQuery("");
                   }}
                   onShowAllHomePosts={() => setShowAllHomePosts(true)}
                   onLike={handleLike}

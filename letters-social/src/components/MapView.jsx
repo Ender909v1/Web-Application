@@ -216,11 +216,18 @@ async function reverseGeocode(lat, lng) {
   }
 }
 
-function MapView({ onLocationChange }) {
+function MapView({ onLocationChange, initialLocation = null }) {
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const markerRef = useRef(null);
   const callbackRef = useRef(onLocationChange);
+  const initialCenterRef = useRef(
+    initialLocation &&
+      typeof initialLocation.lng === "number" &&
+      typeof initialLocation.lat === "number"
+      ? { coords: [initialLocation.lng, initialLocation.lat], zoom: 14 }
+      : { coords: HCM, zoom: 11 }
+  );
   const token = import.meta.env.VITE_MAPBOX_TOKEN;
 
   const [query, setQuery] = useState("");
@@ -237,19 +244,21 @@ function MapView({ onLocationChange }) {
   useEffect(() => {
     if (!containerRef.current) return;
 
+    const { coords: startCenter, zoom: startZoom } = initialCenterRef.current;
+
     if (token) {
       const map = new mapboxgl.Map({
         accessToken: token,
         container: containerRef.current,
         style: "mapbox://styles/mapbox/streets-v12",
-        center: HCM,
-        zoom: 11,
+        center: startCenter,
+        zoom: startZoom,
       });
       mapRef.current = map;
       map.addControl(new mapboxgl.NavigationControl());
 
       const marker = new mapboxgl.Marker({ color: "#e63946" })
-        .setLngLat(HCM)
+        .setLngLat(startCenter)
         .addTo(map);
       markerRef.current = marker;
 
@@ -295,14 +304,14 @@ function MapView({ onLocationChange }) {
     const map = new maplibregl.Map({
       container: containerRef.current,
       style: OSM_STYLE,
-      center: HCM,
-      zoom: 11,
+      center: startCenter,
+      zoom: startZoom,
     });
     mapRef.current = map;
     map.addControl(new maplibregl.NavigationControl());
 
     const marker = new maplibregl.Marker({ color: "#e63946" })
-      .setLngLat(HCM)
+      .setLngLat(startCenter)
       .addTo(map);
     markerRef.current = marker;
 

@@ -165,6 +165,7 @@ export default function CreatePostPage({
         textStyle: isDefaultTextStyle(textStyle) ? null : textStyle,
         location: selectedLocation || null,
       });
+      mediaItems.forEach((item) => URL.revokeObjectURL(item.previewUrl));
       setContent("");
       setMediaItems([]);
       setTextStyle(DEFAULT_TEXT_STYLE);
@@ -210,6 +211,12 @@ export default function CreatePostPage({
           <p className="posting-as">
             Đăng với tư cách: <strong>{currentUser.displayName}</strong>
           </p>
+
+          {currentUser.isBanned && (
+            <p className="api-error" role="alert">
+              Tài khoản của bạn đang bị khóa nên không thể đăng bài viết mới.
+            </p>
+          )}
 
           {selectedLocation ? (
             <div className="attached-location-pill">
@@ -419,7 +426,10 @@ export default function CreatePostPage({
             {showMap && (
               <div className="modal-map-box">
                 <Suspense fallback={<p className="map-coords-text">Đang tải bản đồ...</p>}>
-                  <MapView onLocationChange={onLocationChange} />
+                  <MapView
+                    initialLocation={selectedLocation}
+                    onLocationChange={onLocationChange}
+                  />
                 </Suspense>
               </div>
             )}
@@ -458,7 +468,11 @@ export default function CreatePostPage({
               </p>
             )}
 
-            <button type="submit" className="primary-submit-btn" disabled={busy}>
+            <button
+              type="submit"
+              className="primary-submit-btn"
+              disabled={busy || currentUser.isBanned}
+            >
               {busy ? "Đang đăng bài..." : "Đăng bài viết"}
             </button>
           </form>
