@@ -11,6 +11,7 @@ function PeopleView({
   profiles,
   friendships,
   followingIds,
+  followerCounts = {},
   subTab = "all",
   onChangeSubTab,
   onToggleFollow,
@@ -160,7 +161,12 @@ function PeopleView({
                     </span>
                   )}
                   <span className="person-meta">
-                    <strong>{profile.display_name}</strong>
+                    <span className="person-name-line">
+                      <strong>{profile.display_name}</strong>
+                      <span className="person-follow-count">
+                        {followerCounts[profile.id] || 0} người theo dõi
+                      </span>
+                    </span>
                     <small>{profile.bio || "Muốn kết bạn với bạn"}</small>
                   </span>
                 </button>
@@ -217,10 +223,15 @@ function PeopleView({
                     </span>
                   )}
                   <span className="person-meta">
-                    <strong>
-                      {profile.display_name}
-                      {profile.role === "admin" && <span className="admin-pill"> ADMIN</span>}
-                    </strong>
+                    <span className="person-name-line">
+                      <strong>
+                        {profile.display_name}
+                        {profile.role === "admin" && <span className="admin-pill"> ADMIN</span>}
+                      </strong>
+                      <span className="person-follow-count">
+                        {followerCounts[profile.id] || 0} người theo dõi
+                      </span>
+                    </span>
                     <small>Đang chờ phản hồi lời mời kết bạn</small>
                   </span>
                 </button>
@@ -271,10 +282,15 @@ function PeopleView({
                       </span>
                     )}
                     <span className="person-meta">
-                      <strong>
-                        {person.display_name}
-                        {person.role === "admin" && <span className="admin-pill"> ADMIN</span>}
-                      </strong>
+                      <span className="person-name-line">
+                        <strong>
+                          {person.display_name}
+                          {person.role === "admin" && <span className="admin-pill"> ADMIN</span>}
+                        </strong>
+                        <span className="person-follow-count">
+                          {followerCounts[person.id] || 0} người theo dõi
+                        </span>
+                      </span>
                       <small>{person.bio || "Thành viên Letters Social Mini"}</small>
                     </span>
                   </button>

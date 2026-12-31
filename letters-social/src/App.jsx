@@ -114,6 +114,7 @@ function App() {
   const [currentUser, setCurrentUser] = useState(null);
   const [profiles, setProfiles] = useState([]);
   const [followingIds, setFollowingIds] = useState(() => new Set());
+  const [followerCounts, setFollowerCounts] = useState({});
   const [friendships, setFriendships] = useState([]);
   const [notifications, setNotifications] = useState([]);
 
@@ -217,6 +218,7 @@ function App() {
         avatarUrl: p.avatar_url || null,
         avatarColor: p.avatar_color || "#2563eb",
         postCount: 0,
+        followerCount: followerCounts[p.id] || 0,
       });
     }
     for (const post of posts) {
@@ -235,13 +237,14 @@ function App() {
           avatarUrl: post.authorAvatarUrl || null,
           avatarColor: post.avatarColor || "#2563eb",
           postCount: 1,
+          followerCount: post.userId ? followerCounts[post.userId] || 0 : 0,
         });
       }
     }
     return [...map.values()].sort(
       (a, b) => b.postCount - a.postCount || a.name.localeCompare(b.name)
     );
-  }, [profiles, posts]);
+  }, [profiles, posts, followerCounts]);
 
   const matchedPosters = useMemo(() => {
     const qNorm = normalizeSearchText(searchQuery.trim());
@@ -434,33 +437,42 @@ function App() {
     let active = true;
 
     async function loadSocialGraph() {
-      const profilesRes = await supabase
-        .from("profiles")
-        .select("id, display_name, bio, avatar_color, avatar_url, role, is_banned, allow_stranger_dm")
-        .order("created_at", { ascending: false });
+      const [profilesRes, allFollowsRes] = await Promise.all([
+        supabase
+          .from("profiles")
+          .select("id, display_name, bio, avatar_color, avatar_url, role, is_banned, allow_stranger_dm")
+          .order("created_at", { ascending: false }),
+        supabase.from("follows").select("follower_id, following_id"),
+      ]);
 
       if (!active) return;
       if (!profilesRes.error && Array.isArray(profilesRes.data)) {
         setProfiles(profilesRes.data);
       }
 
+      if (!allFollowsRes.error && Array.isArray(allFollowsRes.data)) {
+        const counts = {};
+        const myFollowing = new Set();
+        for (const row of allFollowsRes.data) {
+          counts[row.following_id] = (counts[row.following_id] || 0) + 1;
+          if (currentUser?.id && row.follower_id === currentUser.id) {
+            myFollowing.add(row.following_id);
+          }
+        }
+        setFollowerCounts(counts);
+        if (currentUser?.id) {
+          setFollowingIds(myFollowing);
+        }
+      }
+
       if (!currentUser?.id) return;
 
-      const [followsRes, friendsRes] = await Promise.all([
-        supabase
-          .from("follows")
-          .select("following_id")
-          .eq("follower_id", currentUser.id),
-        supabase
-          .from("friendships")
-          .select("*")
-          .or(`requester_id.eq.${currentUser.id},addressee_id.eq.${currentUser.id}`),
-      ]);
+      const friendsRes = await supabase
+        .from("friendships")
+        .select("*")
+        .or(`requester_id.eq.${currentUser.id},addressee_id.eq.${currentUser.id}`);
 
       if (!active) return;
-      if (!followsRes.error && Array.isArray(followsRes.data)) {
-        setFollowingIds(new Set(followsRes.data.map((r) => r.following_id)));
-      }
       if (!friendsRes.error && Array.isArray(friendsRes.data)) {
         setFriendships(friendsRes.data);
       }
@@ -921,6 +933,10 @@ function App() {
       else next.add(targetUserId);
       return next;
     });
+    setFollowerCounts((prev) => ({
+      ...prev,
+      [targetUserId]: Math.max(0, (prev[targetUserId] || 0) + (already ? -1 : 1)),
+    }));
 
     if (already) {
       await supabase
@@ -1406,6 +1422,7 @@ function App() {
               profiles={profiles}
               friendships={friendships}
               followingIds={followingIds}
+              followerCounts={followerCounts}
               subTab={peopleSubTab}
               onChangeSubTab={setPeopleSubTab}
               onToggleFollow={handleToggleFollow}
@@ -1549,6 +1566,7 @@ function App() {
                                   <strong>{poster.name}</strong>
                                   <small>
                                     {poster.postCount} bài viết
+                                    {poster.userId ? ` · ${poster.followerCount} người theo dõi` : ""}
                                     {poster.bio ? ` · ${poster.bio}` : ""}
                                   </small>
                                 </span>
@@ -1739,6 +1757,8 @@ function App() {
           currentUser={currentUser}
           accounts={savedProfiles}
           myPosts={posts.filter((p) => p.userId === currentUser.id)}
+          followerCount={followerCounts[currentUser.id] || 0}
+          followingCount={followingIds.size}
           onUpdateProfile={handleUpdateProfile}
           onEditOwnPost={handleEditOwnPost}
           onDeleteOwnPost={handleDeleteOwnPost}
@@ -1790,6 +1810,7 @@ function App() {
           currentUser={currentUser}
           friendships={friendships}
           followingIds={followingIds}
+          followerCount={viewingProfile.userId ? followerCounts[viewingProfile.userId] || 0 : 0}
           onToggleFollow={handleToggleFollow}
           onSendFriendRequest={handleSendFriendRequest}
           onAcceptFriendRequest={handleAcceptFriendRequest}

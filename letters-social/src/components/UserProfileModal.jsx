@@ -14,6 +14,7 @@ function UserProfileModal({
   currentUser,
   friendships = [],
   followingIds = new Set(),
+  followerCount = 0,
   onToggleFollow,
   onSendFriendRequest,
   onAcceptFriendRequest,
@@ -150,6 +151,10 @@ function UserProfileModal({
                 <div className="profile-stat-chip">
                   <span className="profile-stat-num">{userPosts.length}</span>
                   <span className="profile-stat-label">Bài viết</span>
+                </div>
+                <div className="profile-stat-chip">
+                  <span className="profile-stat-num">{followerCount}</span>
+                  <span className="profile-stat-label">Người theo dõi</span>
                 </div>
                 <div className="profile-stat-chip">
                   <span className="profile-stat-num">{totalLikes}</span>

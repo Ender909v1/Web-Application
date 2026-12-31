@@ -15,6 +15,8 @@ function AccountModal({
   currentUser,
   accounts,
   myPosts,
+  followerCount = 0,
+  followingCount = 0,
   onUpdateProfile,
   onEditOwnPost,
   onDeleteOwnPost,
@@ -114,7 +116,8 @@ function AccountModal({
         </div>
 
         <div className="mode-badge">
-          {isSupabaseConfigured ? "Supabase Connected" : "Local Demo Mode"} · {currentUser.email}
+          {isSupabaseConfigured ? "Supabase Connected" : "Local Demo Mode"} · {currentUser.email} ·{" "}
+          <strong>{followerCount}</strong> người theo dõi · <strong>{followingCount}</strong> đang theo dõi
         </div>
 
         <div className="admin-tabs">
