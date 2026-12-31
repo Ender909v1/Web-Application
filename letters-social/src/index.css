@@ -2702,30 +2702,15 @@ html[data-font-size="lg"] {
   min-width: 0;
 }
 
-/* Left Sidebar */
+/* Left Sidebar (Borderless X-style nav) */
 .left-sidebar {
   position: sticky;
-  top: 90px;
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 14px;
-  padding: 12px;
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
-}
-
-.left-sidebar-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 4px 8px 10px;
-}
-
-.sidebar-section-title {
-  font-size: 0.76rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: #64748b;
+  top: 86px;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 6px 8px 16px 0;
+  box-shadow: none;
 }
 
 .sidebar-mobile-close,
@@ -2737,75 +2722,68 @@ html[data-font-size="lg"] {
 .left-nav-list {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  align-items: flex-start;
+  gap: 6px;
 }
 
 .left-nav-item {
-  width: 100%;
-  display: flex;
+  width: fit-content;
+  display: inline-flex;
   align-items: center;
-  gap: 10px;
-  padding: 10px 11px;
+  gap: 18px;
+  padding: 11px 20px 11px 12px;
   border: 0;
-  border-radius: 10px;
+  border-radius: 999px;
   background: transparent;
-  color: #1e293b;
+  color: #0f172a;
   text-align: left;
   font-family: inherit;
+  font-size: 1.12rem;
+  font-weight: 400;
   cursor: pointer;
   transition: background 0.14s ease, color 0.14s ease;
 }
 
 .left-nav-item:hover {
-  background: #f1f5f9;
+  background: rgba(15, 23, 42, 0.08);
 }
 
 .left-nav-item--active {
-  background: #eff6ff;
-  color: #1d4ed8;
+  background: transparent;
+  color: #0f172a;
+  font-weight: 800;
 }
 
 .left-nav-icon {
+  position: relative;
   width: 26px;
   height: 26px;
-  border-radius: 8px;
-  background: #f1f5f9;
+  background: transparent;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.95rem;
   flex-shrink: 0;
 }
 
-.left-nav-item--active .left-nav-icon {
-  background: #2563eb;
-  color: #ffffff;
-}
-
-.left-nav-text {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-.left-nav-text strong {
-  font-size: 0.9rem;
+.left-nav-label {
   line-height: 1.2;
 }
 
-.left-nav-text small {
-  font-size: 0.72rem;
-  color: #64748b;
-}
-
 .left-nav-badge {
-  padding: 2px 7px;
+  position: absolute;
+  top: -6px;
+  right: -8px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
   border-radius: 999px;
-  background: #2563eb;
+  background: #1d9bf0;
   color: #ffffff;
-  font-size: 0.72rem;
+  font-size: 0.68rem;
   font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 /* Right Friends Sidebar (Independent scroll container) */
@@ -3378,7 +3356,6 @@ html[data-theme="dark"] body {
   color: #e2e8f0;
 }
 
-html[data-theme="dark"] .left-sidebar,
 html[data-theme="dark"] .right-sidebar,
 html[data-theme="dark"] .post-card,
 html[data-theme="dark"] .filter-bar,
@@ -3463,16 +3440,23 @@ html[data-theme="dark"] .mini-action-btn--primary {
   color: #ffffff;
 }
 
-html[data-theme="dark"] .left-nav-icon {
-  background: #1f2937;
+html[data-theme="dark"] .left-nav-item {
+  color: #e7e9ea;
 }
 
-html[data-theme="dark"] .left-nav-item:hover,
+html[data-theme="dark"] .left-nav-item:hover {
+  background: rgba(231, 233, 234, 0.1);
+}
+
+html[data-theme="dark"] .left-nav-item--active {
+  background: transparent;
+  color: #ffffff;
+}
+
 html[data-theme="dark"] .friend-row-btn:hover {
   background: #1f2937;
 }
 
-html[data-theme="dark"] .left-nav-item--active,
 html[data-theme="dark"] .friend-row-btn--active {
   background: rgba(37, 99, 235, 0.22);
   color: #93c5fd;
@@ -3545,10 +3529,17 @@ html[data-theme="dark"] .setting-row {
     bottom: 0;
     z-index: 920;
     width: 260px;
-    border-radius: 0;
+    padding: 18px 14px;
+    background: #ffffff;
+    border-right: 1px solid #e2e8f0;
     transform: translateX(-105%);
     transition: transform 0.22s ease;
     overflow-y: auto;
+  }
+
+  html[data-theme="dark"] .left-sidebar {
+    background: #0b1120;
+    border-right-color: #1f2937;
   }
 
   .left-sidebar--open {
@@ -3559,9 +3550,11 @@ html[data-theme="dark"] .setting-row {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 28px;
-    height: 28px;
-    border-radius: 6px;
+    margin-left: auto;
+    margin-bottom: 10px;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
     border: 1px solid #cbd5e1;
     background: transparent;
     color: inherit;
