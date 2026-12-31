@@ -33,6 +33,20 @@ const DEFAULT_SETTINGS = {
   showApiPosts: true,
 };
 
+function normalizeSearchText(value) {
+  return (value || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d");
+}
+
+function getInitials(name) {
+  const parts = (name || "U").trim().split(/\s+/);
+  if (parts.length === 1) return parts[0][0].toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
 function formatNowTime(dateInput) {
   const d = dateInput ? new Date(dateInput) : new Date();
   if (Number.isNaN(d.getTime())) return "Vừa xong";
@@ -192,6 +206,53 @@ function App() {
     });
   }, [posts]);
 
+  const allPosters = useMemo(() => {
+    const map = new Map();
+    for (const p of profiles) {
+      map.set(`uid:${p.id}`, {
+        key: `uid:${p.id}`,
+        userId: p.id,
+        name: p.display_name || "Thành viên",
+        bio: p.bio || "",
+        avatarUrl: p.avatar_url || null,
+        avatarColor: p.avatar_color || "#2563eb",
+        postCount: 0,
+      });
+    }
+    for (const post of posts) {
+      const key = post.userId
+        ? `uid:${post.userId}`
+        : `name:${(post.author || "Thành viên").trim().toLowerCase()}`;
+      const existing = map.get(key);
+      if (existing) {
+        existing.postCount += 1;
+      } else {
+        map.set(key, {
+          key,
+          userId: post.userId || null,
+          name: post.author || "Thành viên",
+          bio: "",
+          avatarUrl: post.authorAvatarUrl || null,
+          avatarColor: post.avatarColor || "#2563eb",
+          postCount: 1,
+        });
+      }
+    }
+    return [...map.values()].sort(
+      (a, b) => b.postCount - a.postCount || a.name.localeCompare(b.name)
+    );
+  }, [profiles, posts]);
+
+  const matchedPosters = useMemo(() => {
+    const qNorm = normalizeSearchText(searchQuery.trim());
+    if (!qNorm) return [];
+    return allPosters.filter(
+      (poster) =>
+        normalizeSearchText(poster.name).includes(qNorm) ||
+        normalizeSearchText(poster.bio).includes(qNorm)
+    );
+  }, [allPosters, searchQuery]);
+
   const displayedPosts = useMemo(() => {
     if (activeTab === "home") {
       return homeRankedPosts.filter(
@@ -201,15 +262,15 @@ function App() {
       );
     }
     if (activeTab === "search") {
-      const q = searchQuery.trim().toLowerCase();
+      const qNorm = normalizeSearchText(searchQuery.trim());
       return chronologicalPosts.filter((post) => {
         if (selectedTopic !== "Tất cả" && post.topic !== selectedTopic) return false;
-        if (!q) return true;
+        if (!qNorm) return true;
         return (
-          (post.content || "").toLowerCase().includes(q) ||
-          (post.author || "").toLowerCase().includes(q) ||
-          (post.topic || "").toLowerCase().includes(q) ||
-          (post.location?.name || "").toLowerCase().includes(q)
+          normalizeSearchText(post.content).includes(qNorm) ||
+          normalizeSearchText(post.author).includes(qNorm) ||
+          normalizeSearchText(post.topic).includes(qNorm) ||
+          normalizeSearchText(post.location?.name).includes(qNorm)
         );
       });
     }
@@ -1410,11 +1471,117 @@ function App() {
                   <input
                     type="text"
                     className="view-search-input"
-                    placeholder="Tìm tất cả bài viết (mới nhất → cũ nhất) theo nội dung, tác giả, địa điểm..."
+                    placeholder="Tìm bài viết hoặc người đăng (mới nhất → cũ nhất)..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    aria-label="Tìm bài viết"
+                    aria-label="Tìm bài viết hoặc người đăng"
                   />
+
+                  {searchQuery.trim() === "" ? (
+                    allPosters.some((p) => p.postCount > 0) && (
+                      <div className="search-poster-chips" aria-label="Người đăng">
+                        <span className="search-poster-chips-label">Người đăng:</span>
+                        {allPosters
+                          .filter((p) => p.postCount > 0)
+                          .slice(0, 12)
+                          .map((poster) => (
+                            <button
+                              key={poster.key}
+                              type="button"
+                              className="search-poster-chip"
+                              onClick={() => setSearchQuery(poster.name)}
+                              title={`Tìm bài viết của ${poster.name}`}
+                            >
+                              {poster.avatarUrl ? (
+                                <img
+                                  src={poster.avatarUrl}
+                                  alt={poster.name}
+                                  className="search-chip-avatar search-chip-avatar--img"
+                                />
+                              ) : (
+                                <span
+                                  className="search-chip-avatar"
+                                  style={{ background: poster.avatarColor }}
+                                >
+                                  {getInitials(poster.name)}
+                                </span>
+                              )}
+                              <span>{poster.name}</span>
+                              <small>({poster.postCount})</small>
+                            </button>
+                          ))}
+                      </div>
+                    )
+                  ) : (
+                    matchedPosters.length > 0 && (
+                      <section className="search-posters-box" aria-label="Người đăng phù hợp">
+                        <h3>Người đăng ({matchedPosters.length})</h3>
+                        <div className="search-posters-list">
+                          {matchedPosters.map((poster) => (
+                            <div key={poster.key} className="search-poster-card">
+                              <button
+                                type="button"
+                                className="search-poster-info"
+                                onClick={() =>
+                                  setViewingProfile({
+                                    userId: poster.userId,
+                                    name: poster.name,
+                                    avatarUrl: poster.avatarUrl,
+                                    avatarColor: poster.avatarColor,
+                                  })
+                                }
+                              >
+                                {poster.avatarUrl ? (
+                                  <img
+                                    src={poster.avatarUrl}
+                                    alt={poster.name}
+                                    className="friend-avatar friend-avatar--img"
+                                  />
+                                ) : (
+                                  <span
+                                    className="friend-avatar"
+                                    style={{ background: poster.avatarColor }}
+                                  >
+                                    {getInitials(poster.name)}
+                                  </span>
+                                )}
+                                <span className="search-poster-meta">
+                                  <strong>{poster.name}</strong>
+                                  <small>
+                                    {poster.postCount} bài viết
+                                    {poster.bio ? ` · ${poster.bio}` : ""}
+                                  </small>
+                                </span>
+                              </button>
+                              <div className="search-poster-actions">
+                                <button
+                                  type="button"
+                                  className="mini-action-btn"
+                                  onClick={() => setSearchQuery(poster.name)}
+                                >
+                                  Lọc bài
+                                </button>
+                                <button
+                                  type="button"
+                                  className="mini-action-btn mini-action-btn--active"
+                                  onClick={() =>
+                                    setViewingProfile({
+                                      userId: poster.userId,
+                                      name: poster.name,
+                                      avatarUrl: poster.avatarUrl,
+                                      avatarColor: poster.avatarColor,
+                                    })
+                                  }
+                                >
+                                  Hồ sơ
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </section>
+                    )
+                  )}
                 </div>
               )}
 

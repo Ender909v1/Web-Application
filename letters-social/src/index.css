@@ -4323,3 +4323,182 @@ html[data-theme="dark"] .replying-cancel-btn:hover {
   background: rgba(16, 185, 129, 0.2);
   color: #6ee7b7;
 }
+
+
+/* Search tab: poster chips & matching poster cards */
+.search-tab-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.search-poster-chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 2px 0 4px;
+  scrollbar-width: thin;
+}
+
+.search-poster-chips-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #64748b;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.search-poster-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px 4px 5px;
+  border-radius: 999px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #1e293b;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.search-poster-chip:hover {
+  background: #eff6ff;
+  border-color: #93c5fd;
+  color: #1d4ed8;
+}
+
+.search-poster-chip small {
+  color: #64748b;
+  font-weight: 500;
+}
+
+.search-chip-avatar {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  color: #ffffff;
+  font-size: 0.62rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.search-chip-avatar--img {
+  object-fit: cover;
+}
+
+.search-posters-box {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.search-posters-box h3 {
+  margin: 0;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: #475569;
+}
+
+.search-posters-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.search-poster-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+
+.search-poster-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+  flex: 1;
+  min-width: 160px;
+}
+
+.search-poster-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.search-poster-meta strong {
+  font-size: 0.9rem;
+  color: #0f172a;
+}
+
+.search-poster-meta small {
+  font-size: 0.78rem;
+  color: #64748b;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.search-poster-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+html[data-theme="dark"] .search-poster-chips-label,
+html[data-theme="dark"] .search-poster-chip small,
+html[data-theme="dark"] .search-posters-box h3,
+html[data-theme="dark"] .search-poster-meta small {
+  color: #a1a1aa;
+}
+
+html[data-theme="dark"] .search-poster-chip {
+  background: #1e1e22;
+  border-color: #2e2e35;
+  color: #e4e4e7;
+}
+
+html[data-theme="dark"] .search-poster-chip:hover {
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(16, 185, 129, 0.45);
+  color: #6ee7b7;
+}
+
+html[data-theme="dark"] .search-posters-box {
+  background: #141417;
+  border-color: #27272c;
+}
+
+html[data-theme="dark"] .search-poster-card {
+  background: #1e1e22;
+  border-color: #2e2e35;
+}
+
+html[data-theme="dark"] .search-poster-meta strong {
+  color: #f4f4f5;
+}
