@@ -2749,41 +2749,43 @@ html[data-font-size="lg"] {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 6px;
+  gap: 4px;
 }
 
 .left-nav-item {
   width: fit-content;
   display: inline-flex;
   align-items: center;
-  gap: 18px;
-  padding: 11px 20px 11px 12px;
+  gap: 14px;
+  padding: 10px 18px 10px 12px;
   border: 0;
   border-radius: 999px;
   background: transparent;
-  color: #0f172a;
+  color: #334155;
   text-align: left;
   font-family: inherit;
-  font-size: 1.12rem;
-  font-weight: 400;
+  font-size: 0.98rem;
+  font-weight: 500;
+  letter-spacing: -0.01em;
   cursor: pointer;
   transition: background 0.14s ease, color 0.14s ease;
 }
 
 .left-nav-item:hover {
-  background: rgba(15, 23, 42, 0.08);
+  background: rgba(15, 23, 42, 0.06);
+  color: #0f172a;
 }
 
 .left-nav-item--active {
   background: transparent;
   color: #0f172a;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .left-nav-icon {
   position: relative;
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
   background: transparent;
   display: inline-flex;
   align-items: center;
@@ -2792,7 +2794,7 @@ html[data-font-size="lg"] {
 }
 
 .left-nav-label {
-  line-height: 1.2;
+  line-height: 1.25;
 }
 
 .left-nav-badge {
@@ -2803,7 +2805,7 @@ html[data-font-size="lg"] {
   height: 18px;
   padding: 0 5px;
   border-radius: 999px;
-  background: #1d9bf0;
+  background: #2563eb;
   color: #ffffff;
   font-size: 0.68rem;
   font-weight: 700;
@@ -3668,11 +3670,12 @@ html[data-theme="dark"] .back-home-fab:hover {
 }
 
 html[data-theme="dark"] .left-nav-item {
-  color: #e4e4e7;
+  color: #d4d4d8;
 }
 
 html[data-theme="dark"] .left-nav-item:hover {
   background: rgba(255, 255, 255, 0.08);
+  color: #f4f4f5;
 }
 
 html[data-theme="dark"] .left-nav-item--active {
