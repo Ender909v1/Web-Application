@@ -201,8 +201,9 @@ function UserProfileModal({
                           type="button"
                           className="mini-action-btn"
                           onClick={() => onRemoveFriendship?.(friendshipRow.id)}
+                          title="Nhấn để hủy lời mời"
                         >
-                          Đã gửi lời mời
+                          Đang gửi lời mời
                         </button>
                       )}
                       {isIncoming && (

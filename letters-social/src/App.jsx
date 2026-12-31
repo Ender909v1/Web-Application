@@ -365,6 +365,11 @@ function App() {
 
   console.log("Render App");
 
+  // Scroll to top cleanly when switching SPA routes
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, [location.pathname]);
+
   // Apply Dark Mode & Text Size globally
   useEffect(() => {
     document.documentElement.dataset.theme = settings.darkMode ? "dark" : "light";
@@ -517,6 +522,7 @@ function App() {
           setFollowingIds(new Set());
           setFriendships([]);
           setNotifications([]);
+          setPeopleSubTab("all");
           setActiveChatUser(null);
         }
         return;
@@ -1078,16 +1084,36 @@ function App() {
     }));
 
     if (already) {
-      await supabase
+      const { error: unfollowErr } = await supabase
         .from("follows")
         .delete()
         .eq("follower_id", currentUser.id)
         .eq("following_id", targetUserId);
+      if (unfollowErr) {
+        setFollowingIds((prev) => new Set([...prev, targetUserId]));
+        setFollowerCounts((prev) => ({
+          ...prev,
+          [targetUserId]: (prev[targetUserId] || 0) + 1,
+        }));
+      }
     } else {
       const { error: followErr } = await supabase
         .from("follows")
-        .upsert({ follower_id: currentUser.id, following_id: targetUserId });
-      if (!followErr) {
+        .upsert(
+          { follower_id: currentUser.id, following_id: targetUserId },
+          { ignoreDuplicates: true }
+        );
+      if (followErr) {
+        setFollowingIds((prev) => {
+          const next = new Set(prev);
+          next.delete(targetUserId);
+          return next;
+        });
+        setFollowerCounts((prev) => ({
+          ...prev,
+          [targetUserId]: Math.max(0, (prev[targetUserId] || 1) - 1),
+        }));
+      } else {
         createNotification({ targetUserId, type: "follow" });
       }
     }
@@ -1148,6 +1174,7 @@ function App() {
     }
     setCurrentUser(null);
     setNotifications([]);
+    setPeopleSubTab("all");
     setActiveChatUser(null);
   }
 
@@ -1262,7 +1289,10 @@ function App() {
       if (nextLiked) {
         const { error: likeErr } = await supabase
           .from("post_likes")
-          .upsert({ post_id: target.dbId, liker_key: likerKey });
+          .upsert(
+            { post_id: target.dbId, liker_key: likerKey },
+            { ignoreDuplicates: true }
+          );
         if (!likeErr && target.userId && target.userId !== currentUser.id) {
           createNotification({
             targetUserId: target.userId,

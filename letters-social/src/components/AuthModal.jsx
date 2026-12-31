@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { isSupabaseConfigured } from "../lib/supabase";
 
 function AuthModal({
@@ -18,6 +18,14 @@ function AuthModal({
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const passwordRef = useRef(null);
+
+  useEffect(() => {
+    function handleKeyDown(e) {
+      if (e.key === "Escape") onClose?.();
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [onClose]);
 
   function switchMode(nextMode) {
     setMode(nextMode);
@@ -77,7 +85,13 @@ function AuthModal({
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+      <div
+        className="modal-card"
+        role="dialog"
+        aria-modal="true"
+        aria-label={mode === "login" ? "Đăng nhập" : "Tạo tài khoản"}
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="modal-header">
           <h2>{mode === "login" ? "Đăng nhập" : "Tạo tài khoản"}</h2>
           <button type="button" className="modal-close" onClick={onClose} aria-label="Đóng">

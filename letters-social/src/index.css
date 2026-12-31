@@ -2731,8 +2731,8 @@ html[data-font-size="lg"] {
 /* Left Sidebar (Borderless X-style nav) */
 .left-sidebar {
   position: sticky;
-  top: 86px;
-  max-height: calc(100vh - 98px);
+  top: 96px;
+  max-height: calc(100vh - 114px);
   overflow-y: auto;
   scrollbar-width: thin;
   background: transparent;
@@ -2848,8 +2848,8 @@ html[data-theme="dark"] .left-nav-dot {
 /* Right Friends Sidebar (Independent scroll container) */
 .right-sidebar {
   position: sticky;
-  top: 90px;
-  height: calc(100vh - 110px);
+  top: 96px;
+  height: calc(100vh - 114px);
   display: flex;
   flex-direction: column;
   background: #ffffff;
@@ -5229,4 +5229,72 @@ html[data-theme="dark"] .dev-handle {
 
 html[data-theme="dark"] .dev-avatar {
   border-color: #3b82f6;
+}
+
+
+/* Dark Mode contrast fixes: Profile stats/wall posts, Upload button, Saved Account switcher */
+html[data-theme="dark"] .profile-stat-num,
+html[data-theme="dark"] .account-row-info strong,
+html[data-theme="dark"] .posting-as strong {
+  color: #f4f4f5;
+}
+
+html[data-theme="dark"] .profile-stat-label,
+html[data-theme="dark"] .profile-wall-post-meta,
+html[data-theme="dark"] .saved-accounts-title,
+html[data-theme="dark"] .account-row-info small,
+html[data-theme="dark"] .posting-as {
+  color: #a1a1aa;
+}
+
+html[data-theme="dark"] .profile-posts-section {
+  background: #09090b;
+  border-top: 1px solid #27272c;
+}
+
+html[data-theme="dark"] .profile-wall-post-text,
+html[data-theme="dark"] .my-post-text {
+  color: #e4e4e7;
+}
+
+html[data-theme="dark"] .profile-posts-count {
+  background: rgba(59, 130, 246, 0.16);
+  border-color: rgba(59, 130, 246, 0.42);
+  color: #93c5fd;
+}
+
+html[data-theme="dark"] .saved-accounts {
+  border-top-color: #27272c;
+}
+
+html[data-theme="dark"] .account-switch-row {
+  background: #1e1e22;
+  border-color: #2e2e35;
+  color: #f4f4f5;
+}
+
+html[data-theme="dark"] .account-switch-row:hover,
+html[data-theme="dark"] .account-switch-row--current {
+  background: rgba(59, 130, 246, 0.16);
+  border-color: #3b82f6;
+}
+
+html[data-theme="dark"] .switch-tag,
+html[data-theme="dark"] .text-link-btn {
+  color: #60a5fa;
+}
+
+html[data-theme="dark"] .upload-file-btn {
+  background: #1e1e22;
+  border-color: #3f3f46;
+  color: #93c5fd;
+}
+
+html[data-theme="dark"] .upload-file-btn:hover {
+  background: rgba(59, 130, 246, 0.14);
+  border-color: #3b82f6;
+}
+
+html[data-theme="dark"] .color-swatch--active {
+  border-color: #ffffff;
 }
