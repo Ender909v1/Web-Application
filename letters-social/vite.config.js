@@ -6,11 +6,7 @@ export default defineConfig({
   plugins: [react()],
   base: "/Web-Application/letters-social/",
   optimizeDeps: {
-    include: [
-      "react-router-dom",
-      "mapbox-gl",
-      "@mapbox/mapbox-gl-geocoder",
-      "maplibre-gl",
-    ],
+    include: ["react-router-dom", "mapbox-gl", "@mapbox/mapbox-gl-geocoder"],
+    exclude: ["maplibre-gl"],
   },
 });
