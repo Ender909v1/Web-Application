@@ -1,72 +1,144 @@
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { TOPICS } from "../data/posts";
+import {
+  DEFAULT_TEXT_STYLE,
+  FONT_FAMILIES,
+  FONT_SIZES,
+  TEXT_COLORS,
+  getPostTextStyle,
+  isDefaultTextStyle,
+} from "../utils/postFormat";
+import EmotePicker from "./EmotePicker";
 
 const MapView = lazy(() => import("./MapView"));
+
+const MAX_MEDIA_ITEMS = 8;
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const MAX_VIDEO_BYTES = 25 * 1024 * 1024;
 
 function CreatePostModal({ currentUser, onCreatePost, onClose }) {
   const [content, setContent] = useState("");
   const [topic, setTopic] = useState(TOPICS[0]);
-  const [imageFile, setImageFile] = useState(null);
-  const [previewUrl, setPreviewUrl] = useState("");
+  const [mediaItems, setMediaItems] = useState([]); // [{ id, file, type: 'image'|'video', previewUrl }]
+  const [textStyle, setTextStyle] = useState(DEFAULT_TEXT_STYLE);
+  const [showStyleBar, setShowStyleBar] = useState(false);
   const [showMap, setShowMap] = useState(false);
   const [location, setLocation] = useState(null);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const textareaRef = useRef(null);
+  const mediaItemsRef = useRef(mediaItems);
 
-  function processImageFile(file) {
-    if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      setError("Chỉ hỗ trợ file ảnh từ máy.");
-      return;
-    }
-    if (file.size > 4 * 1024 * 1024) {
-      setError("Ảnh tối đa 4MB.");
-      return;
-    }
-    setError("");
-    setImageFile(file);
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        setPreviewUrl(reader.result);
-      }
+  useEffect(() => {
+    mediaItemsRef.current = mediaItems;
+  }, [mediaItems]);
+
+  useEffect(() => {
+    return () => {
+      mediaItemsRef.current.forEach((item) => URL.revokeObjectURL(item.previewUrl));
     };
-    reader.readAsDataURL(file);
+  }, []);
+
+  function addMediaFiles(fileList) {
+    const files = Array.from(fileList || []);
+    if (files.length === 0) return;
+
+    const added = [];
+    let errMsg = "";
+
+    for (const file of files) {
+      if (mediaItems.length + added.length >= MAX_MEDIA_ITEMS) {
+        errMsg = `Tối đa ${MAX_MEDIA_ITEMS} ảnh/video cho mỗi bài viết.`;
+        break;
+      }
+      const isImage = file.type.startsWith("image/");
+      const isVideo = file.type.startsWith("video/");
+      if (!isImage && !isVideo) {
+        errMsg = "Chỉ hỗ trợ file ảnh hoặc video.";
+        continue;
+      }
+      if (isImage && file.size > MAX_IMAGE_BYTES) {
+        errMsg = "Mỗi ảnh tối đa 5MB.";
+        continue;
+      }
+      if (isVideo && file.size > MAX_VIDEO_BYTES) {
+        errMsg = "Mỗi video tối đa 25MB.";
+        continue;
+      }
+      added.push({
+        id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+        file,
+        type: isVideo ? "video" : "image",
+        previewUrl: URL.createObjectURL(file),
+      });
+    }
+
+    setError(errMsg);
+    if (added.length > 0) {
+      setMediaItems((prev) => [...prev, ...added]);
+    }
   }
 
   function handleFileChange(e) {
-    processImageFile(e.target.files?.[0]);
+    addMediaFiles(e.target.files);
+    e.target.value = "";
   }
 
   function handlePaste(e) {
     const items = e.clipboardData?.items;
     if (!items) return;
+    const pastedFiles = [];
     for (const item of items) {
-      if (item.type.startsWith("image/")) {
+      if (item.type.startsWith("image/") || item.type.startsWith("video/")) {
         const file = item.getAsFile();
         if (file) {
-          e.preventDefault();
           const ext = (file.type.split("/")[1] || "png").replace("jpeg", "jpg");
-          const namedFile = new File([file], `pasted-${Date.now()}.${ext}`, {
-            type: file.type,
-          });
-          processImageFile(namedFile);
-          break;
+          pastedFiles.push(
+            new File([file], `pasted-${Date.now()}.${ext}`, { type: file.type })
+          );
         }
       }
     }
+    if (pastedFiles.length > 0) {
+      e.preventDefault();
+      addMediaFiles(pastedFiles);
+    }
   }
 
-  function clearImage() {
-    setImageFile(null);
-    setPreviewUrl("");
+  function removeMediaItem(id) {
+    setMediaItems((prev) => {
+      const target = prev.find((item) => item.id === id);
+      if (target) URL.revokeObjectURL(target.previewUrl);
+      return prev.filter((item) => item.id !== id);
+    });
+  }
+
+  function insertEmote(emote) {
+    const el = textareaRef.current;
+    if (!el) {
+      setContent((prev) => prev + emote);
+      return;
+    }
+    const start = el.selectionStart ?? content.length;
+    const end = el.selectionEnd ?? content.length;
+    const next = content.slice(0, start) + emote + content.slice(end);
+    setContent(next);
+    requestAnimationFrame(() => {
+      el.focus();
+      const pos = start + emote.length;
+      el.setSelectionRange(pos, pos);
+    });
+  }
+
+  function updateStyle(patch) {
+    setTextStyle((prev) => ({ ...prev, ...patch }));
   }
 
   async function handleSubmit(e) {
     e.preventDefault();
     const trimmed = content.trim();
-    if (!trimmed && !imageFile) {
-      setError("Nhập nội dung hoặc chọn/dán ảnh trước khi đăng.");
+    if (!trimmed && mediaItems.length === 0) {
+      setError("Nhập nội dung hoặc chọn ảnh/video trước khi đăng.");
       return;
     }
 
@@ -76,8 +148,8 @@ function CreatePostModal({ currentUser, onCreatePost, onClose }) {
       await onCreatePost({
         content: trimmed,
         topic,
-        imageFile,
-        imageDataUrl: null,
+        mediaFiles: mediaItems.map((m) => ({ file: m.file, type: m.type })),
+        textStyle: isDefaultTextStyle(textStyle) ? null : textStyle,
         location,
       });
       onClose();
@@ -88,10 +160,12 @@ function CreatePostModal({ currentUser, onCreatePost, onClose }) {
     }
   }
 
+  const liveTextareaStyle = getPostTextStyle(textStyle);
+
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div
-        className={`modal-card ${showMap ? "modal-card--account" : ""}`}
+        className={`modal-card ${showMap || showStyleBar || mediaItems.length > 0 ? "modal-card--account" : ""}`}
         onClick={(e) => e.stopPropagation()}
         onPaste={handlePaste}
       >
@@ -122,22 +196,139 @@ function CreatePostModal({ currentUser, onCreatePost, onClose }) {
             </select>
           </label>
 
-          <label className="field">
-            <span>Nội dung bài viết (Shift + Enter xuống dòng · Ctrl + V dán ảnh)</span>
+          <div className="field">
+            <div className="field-head-row">
+              <span>Nội dung bài viết (Shift + Enter xuống dòng · Ctrl + V dán ảnh)</span>
+              <div className="composer-mini-tools">
+                <button
+                  type="button"
+                  className={`style-toggle-btn ${showStyleBar ? "style-toggle-btn--active" : ""}`}
+                  onClick={() => setShowStyleBar((v) => !v)}
+                  title="Tùy chỉnh kiểu chữ"
+                >
+                  Aa Kiểu chữ
+                </button>
+                <EmotePicker onSelect={insertEmote} align="right" label="😀" />
+              </div>
+            </div>
+
+            {showStyleBar && (
+              <div className="style-toolbar">
+                <div className="style-toolbar-row">
+                  <select
+                    className="style-select"
+                    value={textStyle.fontFamily}
+                    onChange={(e) => updateStyle({ fontFamily: e.target.value })}
+                    aria-label="Phông chữ"
+                  >
+                    {FONT_FAMILIES.map((f) => (
+                      <option key={f.value} value={f.value}>
+                        {f.label}
+                      </option>
+                    ))}
+                  </select>
+
+                  <select
+                    className="style-select"
+                    value={textStyle.fontSize}
+                    onChange={(e) => updateStyle({ fontSize: e.target.value })}
+                    aria-label="Cỡ chữ"
+                  >
+                    {FONT_SIZES.map((s) => (
+                      <option key={s.value} value={s.value}>
+                        {s.label}
+                      </option>
+                    ))}
+                  </select>
+
+                  <button
+                    type="button"
+                    className={`style-flag-btn ${textStyle.bold ? "style-flag-btn--active" : ""}`}
+                    onClick={() => updateStyle({ bold: !textStyle.bold })}
+                    title="In đậm"
+                  >
+                    <strong>B</strong>
+                  </button>
+                  <button
+                    type="button"
+                    className={`style-flag-btn ${textStyle.italic ? "style-flag-btn--active" : ""}`}
+                    onClick={() => updateStyle({ italic: !textStyle.italic })}
+                    title="In nghiêng"
+                  >
+                    <em>I</em>
+                  </button>
+                  <button
+                    type="button"
+                    className={`style-flag-btn ${textStyle.underline ? "style-flag-btn--active" : ""}`}
+                    onClick={() => updateStyle({ underline: !textStyle.underline })}
+                    title="Gạch chân"
+                  >
+                    <u>U</u>
+                  </button>
+                  <button
+                    type="button"
+                    className={`style-flag-btn ${textStyle.align === "center" ? "style-flag-btn--active" : ""}`}
+                    onClick={() =>
+                      updateStyle({ align: textStyle.align === "center" ? "left" : "center" })
+                    }
+                    title="Căn giữa"
+                  >
+                    ≡
+                  </button>
+                </div>
+
+                <div className="style-toolbar-row">
+                  <div className="style-color-group">
+                    {TEXT_COLORS.map((color) => (
+                      <button
+                        key={color}
+                        type="button"
+                        className={`color-swatch color-swatch--sm ${textStyle.color.toLowerCase() === color ? "color-swatch--active" : ""}`}
+                        style={{ background: color }}
+                        onClick={() => updateStyle({ color })}
+                        aria-label={`Màu chữ ${color}`}
+                      />
+                    ))}
+                    <label className="custom-color-wrap" title="Chọn màu bất kỳ">
+                      <input
+                        type="color"
+                        value={textStyle.color}
+                        onChange={(e) => updateStyle({ color: e.target.value })}
+                        aria-label="Màu chữ tùy chọn"
+                      />
+                    </label>
+                  </div>
+
+                  {!isDefaultTextStyle(textStyle) && (
+                    <button
+                      type="button"
+                      className="clear-avatar-btn"
+                      onClick={() => setTextStyle(DEFAULT_TEXT_STYLE)}
+                    >
+                      Đặt lại
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+
             <textarea
+              ref={textareaRef}
               rows={4}
-              placeholder="Bạn đang nghĩ gì? (Có thể Ctrl + V để dán ảnh)"
+              style={liveTextareaStyle}
+              placeholder="Bạn đang nghĩ gì? (Có thể dán ảnh, thêm emote hoặc chỉnh kiểu chữ)"
               value={content}
               onChange={(e) => setContent(e.target.value)}
             />
-          </label>
+          </div>
 
           <div className="create-attach-row">
             <label className="upload-file-btn">
-              <span>+ Chọn ảnh từ máy</span>
+              <span>+ Thêm ảnh / video ({mediaItems.length}/{MAX_MEDIA_ITEMS})</span>
               <input
                 type="file"
-                accept="image/*"
+                accept="image/*,video/*"
+                multiple
                 onChange={handleFileChange}
                 hidden
               />
@@ -181,23 +372,42 @@ function CreatePostModal({ currentUser, onCreatePost, onClose }) {
             </div>
           )}
 
-          {previewUrl && (
-            <div className="image-preview-wrap">
-              <img src={previewUrl} alt="Xem trước ảnh" className="image-preview" />
-              <button
-                type="button"
-                className="remove-image-btn"
-                onClick={clearImage}
-              >
-                Xóa ảnh
-              </button>
+          {mediaItems.length > 0 && (
+            <div className="media-preview-grid">
+              {mediaItems.map((item) => (
+                <div key={item.id} className="media-preview-cell">
+                  {item.type === "video" ? (
+                    <video
+                      src={item.previewUrl}
+                      className="media-preview-el"
+                      controls
+                      muted
+                      playsInline
+                    />
+                  ) : (
+                    <img
+                      src={item.previewUrl}
+                      alt="Xem trước"
+                      className="media-preview-el"
+                    />
+                  )}
+                  <button
+                    type="button"
+                    className="remove-image-btn"
+                    onClick={() => removeMediaItem(item.id)}
+                    aria-label="Xóa tệp"
+                  >
+                    ✕
+                  </button>
+                </div>
+              ))}
             </div>
           )}
 
           {error && <p className="form-error">{error}</p>}
 
           <button type="submit" className="primary-btn" disabled={submitting}>
-            {submitting ? "Đang đăng..." : "Đăng bài"}
+            {submitting ? "Đang tải lên & đăng..." : "Đăng bài"}
           </button>
         </form>
       </div>

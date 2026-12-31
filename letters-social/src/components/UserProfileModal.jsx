@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
+import { getPostTextStyle, normalizePostMedia } from "../utils/postFormat";
 
 function getInitials(name) {
   const parts = (name || "U").trim().split(/\s+/);
@@ -124,7 +125,9 @@ function UserProfileModal({ target, posts, onViewImage, onClose }) {
             <p className="admin-empty">Chưa có bài viết nào.</p>
           ) : (
             <div className="profile-posts-list">
-              {userPosts.map((post) => (
+              {userPosts.map((post) => {
+                const postMedia = normalizePostMedia(post);
+                return (
                 <article key={post.id} className="profile-wall-post">
                   <div className="profile-wall-post-head">
                     <span className="topic-badge">{post.topic || "Chia sẻ"}</span>
@@ -133,7 +136,12 @@ function UserProfileModal({ target, posts, onViewImage, onClose }) {
                     </small>
                   </div>
                   {post.content && (
-                    <p className="profile-wall-post-text">{post.content}</p>
+                    <p
+                      className="profile-wall-post-text"
+                      style={getPostTextStyle(post.textStyle)}
+                    >
+                      {post.content}
+                    </p>
                   )}
                   {post.location && (
                     <a
@@ -149,22 +157,40 @@ function UserProfileModal({ target, posts, onViewImage, onClose }) {
                       ) ↗
                     </a>
                   )}
-                  {post.imageUrl && (
-                    <button
-                      type="button"
-                      className="post-image-btn profile-wall-img-btn"
-                      onClick={() => onViewImage(post.imageUrl)}
-                      title="Nhấn để xem ảnh đầy đủ"
-                    >
-                      <img
-                        src={post.imageUrl}
-                        alt=""
-                        className="profile-wall-post-thumb"
-                      />
-                    </button>
+                  {postMedia.length > 0 && (
+                    <div className={`post-media-grid ${postMedia.length === 1 ? "post-media-grid--single" : ""}`}>
+                      {postMedia.map((item, idx) =>
+                        item.type === "video" ? (
+                          <div key={`${item.url}-${idx}`} className="post-image-wrap post-video-wrap">
+                            <video
+                              src={item.url}
+                              className="profile-wall-post-thumb"
+                              controls
+                              playsInline
+                              preload="metadata"
+                            />
+                          </div>
+                        ) : (
+                          <button
+                            key={`${item.url}-${idx}`}
+                            type="button"
+                            className="post-image-btn profile-wall-img-btn"
+                            onClick={() => onViewImage(item.url)}
+                            title="Nhấn để xem ảnh đầy đủ"
+                          >
+                            <img
+                              src={item.url}
+                              alt=""
+                              className="profile-wall-post-thumb"
+                            />
+                          </button>
+                        )
+                      )}
+                    </div>
                   )}
                 </article>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>

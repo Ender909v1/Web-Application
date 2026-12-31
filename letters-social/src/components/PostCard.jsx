@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { getPostTextStyle, normalizePostMedia } from "../utils/postFormat";
+import EmotePicker from "./EmotePicker";
 
 const AVATAR_COLORS = [
   "#2563eb",
@@ -72,6 +74,26 @@ function PostCard({
   const avatarBg = post.avatarColor || AVATAR_COLORS[colorIndex];
   const content = post.content || "";
   const isLongPost = content.length > 120;
+  const customTextStyle = getPostTextStyle(post.textStyle);
+  const mediaList = normalizePostMedia(post);
+  const commentInputRef = useRef(null);
+
+  function insertCommentEmote(emote) {
+    const el = commentInputRef.current;
+    if (!el) {
+      setCommentText((prev) => prev + emote);
+      return;
+    }
+    const start = el.selectionStart ?? commentText.length;
+    const end = el.selectionEnd ?? commentText.length;
+    const next = commentText.slice(0, start) + emote + commentText.slice(end);
+    setCommentText(next);
+    requestAnimationFrame(() => {
+      el.focus();
+      const pos = start + emote.length;
+      el.setSelectionRange(pos, pos);
+    });
+  }
 
   function handleSubmit(e) {
     e.preventDefault();
@@ -121,7 +143,7 @@ function PostCard({
 
       {content && (
         <div className="post-content-wrap">
-          <p className="post-content">
+          <p className="post-content" style={customTextStyle}>
             {expanded || !isLongPost ? content : content.slice(0, 120) + "..."}
           </p>
           {isLongPost && (
@@ -136,20 +158,37 @@ function PostCard({
         </div>
       )}
 
-      {post.imageUrl && (
-        <button
-          type="button"
-          className="post-image-wrap post-image-btn"
-          onClick={() => onViewImage(post.imageUrl)}
-          title="Nhấn để xem ảnh đầy đủ"
-        >
-          <img
-            src={post.imageUrl}
-            alt={`Ảnh bài viết của ${post.author}`}
-            className="post-image"
-            loading="lazy"
-          />
-        </button>
+      {mediaList.length > 0 && (
+        <div className={`post-media-grid ${mediaList.length === 1 ? "post-media-grid--single" : ""}`}>
+          {mediaList.map((item, idx) =>
+            item.type === "video" ? (
+              <div key={`${item.url}-${idx}`} className="post-image-wrap post-video-wrap">
+                <video
+                  src={item.url}
+                  className="post-video"
+                  controls
+                  playsInline
+                  preload="metadata"
+                />
+              </div>
+            ) : (
+              <button
+                key={`${item.url}-${idx}`}
+                type="button"
+                className="post-image-wrap post-image-btn"
+                onClick={() => onViewImage(item.url)}
+                title="Nhấn để xem ảnh đầy đủ"
+              >
+                <img
+                  src={item.url}
+                  alt={`Ảnh bài viết của ${post.author}`}
+                  className="post-image"
+                  loading="lazy"
+                />
+              </button>
+            )
+          )}
+        </div>
       )}
 
       {post.location && (
@@ -281,6 +320,7 @@ function PostCard({
                 </div>
               )}
               <input
+                ref={commentInputRef}
                 type="text"
                 className="comment-input"
                 placeholder={`Viết bình luận với tư cách ${currentUser.displayName}...`}
@@ -288,6 +328,7 @@ function PostCard({
                 onChange={(e) => setCommentText(e.target.value)}
                 aria-label="Viết bình luận"
               />
+              <EmotePicker onSelect={insertCommentEmote} align="right" label="😀" />
               <button
                 type="submit"
                 className="comment-submit-btn"

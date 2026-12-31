@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { TOPICS } from "../data/posts";
 import { isSupabaseConfigured } from "../lib/supabase";
+import { getPostTextStyle, normalizePostMedia } from "../utils/postFormat";
 
 const COLOR_OPTIONS = ["#2563eb", "#7c3aed", "#0891b2", "#059669", "#d97706", "#dc2626"];
 
@@ -281,9 +282,33 @@ function AccountModal({
                           {post.time} · {post.likes} thích · {post.comments.length} bình luận
                         </small>
                       </div>
-                      {post.content && <p className="my-post-text">{post.content}</p>}
-                      {post.imageUrl && (
-                        <img src={post.imageUrl} alt="" className="my-post-thumb" />
+                      {post.content && (
+                        <p className="my-post-text" style={getPostTextStyle(post.textStyle)}>
+                          {post.content}
+                        </p>
+                      )}
+                      {normalizePostMedia(post).length > 0 && (
+                        <div className={`post-media-grid ${normalizePostMedia(post).length === 1 ? "post-media-grid--single" : ""}`}>
+                          {normalizePostMedia(post).map((item, idx) =>
+                            item.type === "video" ? (
+                              <video
+                                key={`${item.url}-${idx}`}
+                                src={item.url}
+                                className="my-post-thumb"
+                                controls
+                                playsInline
+                                preload="metadata"
+                              />
+                            ) : (
+                              <img
+                                key={`${item.url}-${idx}`}
+                                src={item.url}
+                                alt=""
+                                className="my-post-thumb"
+                              />
+                            )
+                          )}
+                        </div>
                       )}
                       <div className="admin-row-actions">
                         <button

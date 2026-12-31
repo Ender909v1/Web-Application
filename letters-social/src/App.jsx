@@ -231,6 +231,8 @@ function App() {
           time: formatNowTime(row.created_at),
           content: row.content,
           imageUrl: row.image_url || null,
+          media: Array.isArray(row.media) ? row.media : null,
+          textStyle: row.text_style || null,
           location: row.location || null,
           likes: (row.likes || 0) + likesList.length,
           liked: Boolean(likerKey && likesList.some((l) => l.liker_key === likerKey)),
@@ -444,7 +446,13 @@ function App() {
     setCurrentUser(null);
   }
 
-  async function handleCreatePost({ content, topic, imageFile, imageDataUrl, location }) {
+  async function handleCreatePost({
+    content,
+    topic,
+    mediaFiles = [],
+    textStyle = null,
+    location = null,
+  }) {
     if (!supabase || !currentUser) return;
     if (currentUser.isBanned) {
       throw new Error("Tài khoản của bạn đang bị khóa.");
@@ -453,12 +461,16 @@ function App() {
     setSending(true);
     setSendError("");
     try {
-      await sendPost({ topic: topic || "Chia sẻ", content });
+      await sendPost({ topic: topic || "Chia sẻ", content: content || "(Media)" });
 
-      let finalImageUrl = imageDataUrl || null;
-      if (imageFile) {
-        finalImageUrl = await uploadImageToStorage(imageFile, "posts");
-      }
+      const uploadedMedia = await Promise.all(
+        mediaFiles.map(async ({ file, type }) => {
+          const url = await uploadImageToStorage(file, type === "video" ? "videos" : "posts");
+          return { url, type };
+        })
+      );
+
+      const firstImage = uploadedMedia.find((m) => m.type === "image")?.url || null;
 
       const { data: inserted, error: insertError } = await supabase
         .from("posts")
@@ -469,7 +481,9 @@ function App() {
           author_avatar_url: currentUser.avatarUrl || null,
           author_avatar_color: currentUser.avatarColor || "#2563eb",
           content,
-          image_url: finalImageUrl,
+          image_url: firstImage,
+          media: uploadedMedia.length > 0 ? uploadedMedia : null,
+          text_style: textStyle || null,
           location: location || null,
           likes: 0,
         })
@@ -488,7 +502,13 @@ function App() {
         authorAvatarUrl: inserted.author_avatar_url || currentUser.avatarUrl,
         time: formatNowTime(inserted.created_at),
         content: inserted.content,
-        imageUrl: inserted.image_url || null,
+        imageUrl: inserted.image_url || firstImage,
+        media: Array.isArray(inserted.media)
+          ? inserted.media
+          : uploadedMedia.length > 0
+            ? uploadedMedia
+            : null,
+        textStyle: inserted.text_style || textStyle || null,
         location: inserted.location || location || null,
         likes: 0,
         liked: false,
