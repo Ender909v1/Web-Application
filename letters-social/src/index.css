@@ -5540,3 +5540,69 @@ html[data-theme="dark"] .chat-edit-cancel {
   background: #27272c;
   color: #e4e4e7;
 }
+
+/* Right Messages Sidebar: heading badge, preview time, and per-conversation unread badge */
+.right-sidebar-heading {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.chat-total-unread-badge,
+.chat-unread-badge {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #ef4444;
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.header-friends-badge--unread {
+  background: #ef4444;
+  color: #ffffff;
+}
+
+.friend-row-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.friend-row-time {
+  font-size: 0.68rem;
+  color: #94a3b8;
+  flex-shrink: 0;
+}
+
+.friend-row-btn--unread {
+  background: rgba(37, 99, 235, 0.06);
+}
+
+.friend-row-btn--unread .friend-row-meta strong {
+  font-weight: 800;
+}
+
+.friend-row-btn--unread .friend-row-meta small {
+  color: #0f172a;
+  font-weight: 600;
+}
+
+html[data-theme="dark"] .friend-row-time {
+  color: #71717a;
+}
+
+html[data-theme="dark"] .friend-row-btn--unread {
+  background: rgba(59, 130, 246, 0.14);
+}
+
+html[data-theme="dark"] .friend-row-btn--unread .friend-row-meta small {
+  color: #f4f4f5;
+}

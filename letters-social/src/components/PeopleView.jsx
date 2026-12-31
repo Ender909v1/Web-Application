@@ -49,6 +49,19 @@ function PeopleView({
     return { state: "incoming", row };
   }
 
+  const friendsList = currentUser
+    ? friendships
+        .filter((f) => f.status === "accepted")
+        .map((f) => {
+          const otherId = f.requester_id === currentUser.id ? f.addressee_id : f.requester_id;
+          return {
+            friendship: f,
+            profile: profiles.find((p) => p.id === otherId),
+          };
+        })
+        .filter((item) => item.profile)
+    : [];
+
   const incomingRequests = currentUser
     ? friendships
         .filter((f) => f.addressee_id === currentUser.id && f.status === "pending")
@@ -70,6 +83,7 @@ function PeopleView({
     : [];
 
   const filteredAll = others.filter(matchesQuery);
+  const filteredFriends = friendsList.filter(({ profile }) => matchesQuery(profile));
   const filteredIncoming = incomingRequests.filter(({ profile }) => matchesQuery(profile));
   const filteredOutgoing = outgoingRequests.filter(({ profile }) => matchesQuery(profile));
 
@@ -102,6 +116,15 @@ function PeopleView({
         <button
           type="button"
           role="tab"
+          aria-selected={subTab === "friends"}
+          className={`sub-tab-btn ${subTab === "friends" ? "sub-tab-btn--active" : ""}`}
+          onClick={() => onChangeSubTab("friends")}
+        >
+          Bạn bè ({friendsList.length})
+        </button>
+        <button
+          type="button"
+          role="tab"
           aria-selected={subTab === "incoming"}
           className={`sub-tab-btn ${subTab === "incoming" ? "sub-tab-btn--active" : ""}`}
           onClick={() => onChangeSubTab("incoming")}
@@ -129,6 +152,85 @@ function PeopleView({
       />
 
       {chatWarning && <p className="api-error">{chatWarning}</p>}
+
+      {subTab === "friends" && (
+        filteredFriends.length === 0 ? (
+          <p className="empty-feed">
+            {friendsList.length === 0
+              ? "Bạn chưa có bạn bè nào."
+              : "Không tìm thấy bạn bè phù hợp."}
+          </p>
+        ) : (
+          <div className="people-list">
+            {filteredFriends.map(({ friendship, profile }) => {
+              const isFollowing = followingIds.has(profile.id);
+              return (
+                <div key={friendship.id} className="person-card">
+                  <button
+                    type="button"
+                    className="person-info-btn"
+                    onClick={() =>
+                      onViewProfile({
+                        userId: profile.id,
+                        name: profile.display_name,
+                        avatarUrl: profile.avatar_url,
+                        avatarColor: profile.avatar_color,
+                      })
+                    }
+                  >
+                    {profile.avatar_url ? (
+                      <img src={profile.avatar_url} alt={profile.display_name} className="avatar avatar--img" />
+                    ) : (
+                      <span className="avatar" style={{ background: profile.avatar_color || "#2563eb" }}>
+                        {getInitials(profile.display_name)}
+                      </span>
+                    )}
+                    <span className="person-meta">
+                      <span className="person-name-line">
+                        <strong>
+                          {profile.display_name}
+                          {profile.role === "admin" && <span className="admin-pill"> ADMIN</span>}
+                        </strong>
+                        <span className="person-follow-count">
+                          {followerCounts[profile.id] || 0} người theo dõi
+                        </span>
+                      </span>
+                      <small>{profile.bio || "Thành viên Letters Social Mini"}</small>
+                    </span>
+                  </button>
+                  <div className="person-actions">
+                    <button
+                      type="button"
+                      className={`mini-action-btn ${isFollowing ? "mini-action-btn--active" : ""}`}
+                      onClick={() => onToggleFollow(profile.id)}
+                    >
+                      {isFollowing ? "Đang theo dõi" : "+ Theo dõi"}
+                    </button>
+                    <button
+                      type="button"
+                      className="mini-action-btn mini-action-btn--primary"
+                      onClick={() => {
+                        setChatWarning("");
+                        onStartChat(profile);
+                      }}
+                    >
+                      Nhắn tin
+                    </button>
+                    <button
+                      type="button"
+                      className="mini-action-btn mini-action-btn--friend"
+                      onClick={() => onRemoveFriendship(friendship.id)}
+                      title="Nhấn để hủy kết bạn"
+                    >
+                      ✓ Bạn bè
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )
+      )}
 
       {subTab === "incoming" && (
         filteredIncoming.length === 0 ? (

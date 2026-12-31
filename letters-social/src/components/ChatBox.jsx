@@ -41,7 +41,15 @@ function formatDateDivider(iso) {
   return full;
 }
 
-function ChatBox({ currentUser, peer, onClose }) {
+function ChatBox({
+  currentUser,
+  peer,
+  onClose,
+  onMarkRead,
+  onMessageInserted,
+  onMessageUpdated,
+  onMessageDeleted,
+}) {
   const [messages, setMessages] = useState([]);
   const [text, setText] = useState("");
   const [loading, setLoading] = useState(true);
@@ -55,6 +63,11 @@ function ChatBox({ currentUser, peer, onClose }) {
   const bottomRef = useRef(null);
   const inputRef = useRef(null);
   const editInputRef = useRef(null);
+  const onMarkReadRef = useRef(onMarkRead);
+
+  useEffect(() => {
+    onMarkReadRef.current = onMarkRead;
+  }, [onMarkRead]);
 
   useEffect(() => {
     if (!supabase || !currentUser?.id || !peer?.id) return;
@@ -74,6 +87,9 @@ function ChatBox({ currentUser, peer, onClose }) {
       if (!active) return;
       if (!fetchErr && Array.isArray(data)) {
         setMessages(data);
+        if (data.some((m) => m.sender_id === peer.id && m.receiver_id === currentUser.id && !m.read_at)) {
+          onMarkReadRef.current?.(peer.id);
+        }
       }
       setLoading(false);
     }
@@ -94,6 +110,9 @@ function ChatBox({ currentUser, peer, onClose }) {
           setMessages((prev) =>
             prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]
           );
+          if (msg.sender_id === peer.id && msg.receiver_id === currentUser.id && !msg.read_at) {
+            onMarkReadRef.current?.(peer.id);
+          }
         }
       )
       .on(
@@ -169,6 +188,7 @@ function ChatBox({ currentUser, peer, onClose }) {
     } else if (data) {
       setText("");
       setMessages((prev) => (prev.some((m) => m.id === data.id) ? prev : [...prev, data]));
+      onMessageInserted?.(data);
     }
     setSending(false);
   }
@@ -211,13 +231,11 @@ function ChatBox({ currentUser, peer, onClose }) {
     if (updateErr) {
       setError("Không thể chỉnh sửa tin nhắn.");
     } else {
+      const updated = data || { ...msg, content: trimmed, edited_at: editedAt };
       setMessages((prev) =>
-        prev.map((m) =>
-          m.id === msg.id
-            ? { ...m, ...(data || { content: trimmed, edited_at: editedAt }) }
-            : m
-        )
+        prev.map((m) => (m.id === msg.id ? { ...m, ...updated } : m))
       );
+      onMessageUpdated?.(updated);
       cancelEdit();
     }
     setSavingEdit(false);
@@ -261,6 +279,8 @@ function ChatBox({ currentUser, peer, onClose }) {
     if (delErr) {
       setMessages(prevMessages);
       setError("Không thể xóa tin nhắn.");
+    } else {
+      onMessageDeleted?.(msgId);
     }
   }
 

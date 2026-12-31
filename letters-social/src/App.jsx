@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import Header from "./components/Header";
 import NewsFeed from "./components/NewsFeed";
@@ -157,10 +157,15 @@ function App() {
   }));
   const [currentUser, setCurrentUser] = useState(null);
   const [profiles, setProfiles] = useState([]);
+  const profilesRef = useRef([]);
+  useEffect(() => {
+    profilesRef.current = profiles;
+  }, [profiles]);
   const [followingIds, setFollowingIds] = useState(() => new Set());
   const [followerCounts, setFollowerCounts] = useState({});
   const [friendships, setFriendships] = useState([]);
   const [notifications, setNotifications] = useState([]);
+  const [allMessages, setAllMessages] = useState([]);
 
   const [dbPosts, setDbPosts] = useState(() => makeFallbackPosts());
   const [apiPosts, setApiPosts] = useState([]);
@@ -185,6 +190,10 @@ function App() {
   const [viewingProfile, setViewingProfile] = useState(null);
   const [viewingImage, setViewingImage] = useState(null);
   const [activeChatUser, setActiveChatUser] = useState(null);
+  const activeChatUserRef = useRef(null);
+  useEffect(() => {
+    activeChatUserRef.current = activeChatUser;
+  }, [activeChatUser]);
   const [authNotice, setAuthNotice] = useState("");
   const [authInitialEmail, setAuthInitialEmail] = useState("");
   const [pendingModal, setPendingModal] = useState(null); // "create" | "feedback" | null
@@ -210,6 +219,63 @@ function App() {
   const acceptedFriends = useMemo(
     () => profiles.filter((p) => friendIds.has(p.id)),
     [profiles, friendIds]
+  );
+
+  const conversations = useMemo(() => {
+    if (!currentUser) return [];
+    const profileMap = new Map(profiles.map((p) => [p.id, p]));
+    const peerIds = new Set(acceptedFriends.map((f) => f.id));
+    const lastByPeer = new Map();
+    const unreadByPeer = new Map();
+
+    for (const msg of allMessages) {
+      const peerId =
+        msg.sender_id === currentUser.id
+          ? msg.receiver_id
+          : msg.receiver_id === currentUser.id
+            ? msg.sender_id
+            : null;
+      if (!peerId || peerId === currentUser.id) continue;
+      peerIds.add(peerId);
+
+      const prevLast = lastByPeer.get(peerId);
+      if (
+        !prevLast ||
+        new Date(msg.created_at).getTime() >= new Date(prevLast.created_at).getTime()
+      ) {
+        lastByPeer.set(peerId, msg);
+      }
+
+      if (msg.sender_id === peerId && msg.receiver_id === currentUser.id && !msg.read_at) {
+        unreadByPeer.set(peerId, (unreadByPeer.get(peerId) || 0) + 1);
+      }
+    }
+
+    const items = [];
+    for (const peerId of peerIds) {
+      const peer = profileMap.get(peerId);
+      if (!peer) continue;
+      items.push({
+        peer,
+        lastMessage: lastByPeer.get(peerId) || null,
+        unreadCount: unreadByPeer.get(peerId) || 0,
+        isFriend: friendIds.has(peerId),
+      });
+    }
+
+    items.sort((a, b) => {
+      const ta = a.lastMessage?.created_at ? new Date(a.lastMessage.created_at).getTime() : 0;
+      const tb = b.lastMessage?.created_at ? new Date(b.lastMessage.created_at).getTime() : 0;
+      if (tb !== ta) return tb - ta;
+      return (a.peer.display_name || "").localeCompare(b.peer.display_name || "");
+    });
+
+    return items;
+  }, [currentUser, profiles, acceptedFriends, allMessages, friendIds]);
+
+  const totalUnreadMessages = useMemo(
+    () => conversations.reduce((sum, item) => sum + item.unreadCount, 0),
+    [conversations]
   );
 
   const pendingIncomingCount = useMemo(() => {
@@ -522,6 +588,7 @@ function App() {
           setFollowingIds(new Set());
           setFriendships([]);
           setNotifications([]);
+          setAllMessages([]);
           setPeopleSubTab("all");
           setActiveChatUser(null);
         }
@@ -694,6 +761,101 @@ function App() {
           const oldRow = payload.old;
           if (!oldRow?.id) return;
           setNotifications((prev) => prev.filter((n) => n.id !== oldRow.id));
+        }
+      )
+      .subscribe();
+
+    return () => {
+      active = false;
+      supabase.removeChannel(channel);
+    };
+  }, [currentUser?.id]);
+
+  // Load all user's DM messages & keep unread counts synced in realtime
+  useEffect(() => {
+    if (!isSupabaseConfigured || !supabase || !currentUser?.id) return;
+    let active = true;
+
+    async function loadInboxMessages() {
+      const { data, error: msgErr } = await supabase
+        .from("messages")
+        .select("id, sender_id, receiver_id, content, created_at, edited_at, read_at")
+        .or(`sender_id.eq.${currentUser.id},receiver_id.eq.${currentUser.id}`)
+        .order("created_at", { ascending: true });
+
+      if (!active || msgErr || !Array.isArray(data)) return;
+      setAllMessages(data);
+    }
+
+    loadInboxMessages();
+
+    const channel = supabase
+      .channel(`inbox-messages:${currentUser.id}`)
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "messages" },
+        (payload) => {
+          const msg = payload.new;
+          if (!msg?.id) return;
+          const involvesMe =
+            msg.sender_id === currentUser.id || msg.receiver_id === currentUser.id;
+          if (!involvesMe) return;
+
+          const peerId = msg.sender_id === currentUser.id ? msg.receiver_id : msg.sender_id;
+          if (!profilesRef.current.some((p) => p.id === peerId)) {
+            supabase
+              .from("profiles")
+              .select("id, display_name, bio, avatar_color, avatar_url, role, is_banned, allow_stranger_dm")
+              .eq("id", peerId)
+              .maybeSingle()
+              .then(({ data: peerProfile }) => {
+                if (!active || !peerProfile) return;
+                setProfiles((prev) =>
+                  prev.some((p) => p.id === peerProfile.id) ? prev : [peerProfile, ...prev]
+                );
+              });
+          }
+
+          const isOpenPeer =
+            activeChatUserRef.current?.id === msg.sender_id &&
+            msg.receiver_id === currentUser.id;
+
+          if (isOpenPeer && !msg.read_at) {
+            const readAt = new Date().toISOString();
+            const marked = { ...msg, read_at: readAt };
+            setAllMessages((prev) =>
+              prev.some((m) => m.id === msg.id) ? prev : [...prev, marked]
+            );
+            supabase
+              .from("messages")
+              .update({ read_at: readAt })
+              .eq("id", msg.id)
+              .eq("receiver_id", currentUser.id);
+          } else {
+            setAllMessages((prev) =>
+              prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]
+            );
+          }
+        }
+      )
+      .on(
+        "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "messages" },
+        (payload) => {
+          const msg = payload.new;
+          if (!msg?.id) return;
+          setAllMessages((prev) =>
+            prev.map((m) => (m.id === msg.id ? { ...m, ...msg } : m))
+          );
+        }
+      )
+      .on(
+        "postgres_changes",
+        { event: "DELETE", schema: "public", table: "messages" },
+        (payload) => {
+          const oldId = payload.old?.id;
+          if (!oldId) return;
+          setAllMessages((prev) => prev.filter((m) => m.id !== oldId));
         }
       )
       .subscribe();
@@ -1168,12 +1330,44 @@ function App() {
     }
   }
 
+  async function markConversationRead(peerId) {
+    if (!currentUser?.id || !peerId) return;
+    const nowIso = new Date().toISOString();
+    setAllMessages((prev) => {
+      let changed = false;
+      const next = prev.map((m) => {
+        if (m.sender_id === peerId && m.receiver_id === currentUser.id && !m.read_at) {
+          changed = true;
+          return { ...m, read_at: nowIso };
+        }
+        return m;
+      });
+      return changed ? next : prev;
+    });
+
+    if (supabase) {
+      await supabase
+        .from("messages")
+        .update({ read_at: nowIso })
+        .eq("sender_id", peerId)
+        .eq("receiver_id", currentUser.id)
+        .is("read_at", null);
+    }
+  }
+
+  function handleOpenChat(peer) {
+    if (!peer?.id) return;
+    setActiveChatUser(peer);
+    markConversationRead(peer.id);
+  }
+
   async function handleLogout() {
     if (supabase) {
       await supabase.auth.signOut();
     }
     setCurrentUser(null);
     setNotifications([]);
+    setAllMessages([]);
     setPeopleSubTab("all");
     setActiveChatUser(null);
   }
@@ -1757,7 +1951,7 @@ function App() {
     <>
       <Header
         currentUser={currentUser}
-        friendsCount={acceptedFriends.length}
+        unreadMessagesCount={totalUnreadMessages}
         onOpenAuth={() => {
           setAuthNotice("");
           setPendingModal(null);
@@ -1913,7 +2107,7 @@ function App() {
                   onAcceptFriendRequest={handleAcceptFriendRequest}
                   onRemoveFriendship={handleRemoveFriendship}
                   onViewProfile={(target) => setViewingProfile(target)}
-                  onStartChat={(peer) => setActiveChatUser(peer)}
+                  onStartChat={handleOpenChat}
                   onOpenAuth={() => requireAuth("Đăng nhập để kết bạn và nhắn tin.")}
                 />
               }
@@ -1950,16 +2144,17 @@ function App() {
 
         <FriendsSidebar
           currentUser={currentUser}
-          friends={acceptedFriends}
+          conversations={conversations}
+          totalUnreadCount={totalUnreadMessages}
           activeChatUserId={activeChatUser?.id || null}
           mobileOpen={mobileFriendsOpen}
           onCloseMobile={() => setMobileFriendsOpen(false)}
-          onOpenChat={(peer) => setActiveChatUser(peer)}
+          onOpenChat={handleOpenChat}
           onOpenPeople={() => {
             setPeopleSubTab("all");
             navigate("/people");
           }}
-          onOpenAuth={() => requireAuth("Đăng nhập để xem danh sách bạn bè.")}
+          onOpenAuth={() => requireAuth("Đăng nhập để xem và gửi tin nhắn.")}
         />
       </div>
 
@@ -1987,6 +2182,20 @@ function App() {
           currentUser={currentUser}
           peer={activeChatUser}
           onClose={() => setActiveChatUser(null)}
+          onMarkRead={markConversationRead}
+          onMessageInserted={(msg) =>
+            setAllMessages((prev) =>
+              prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]
+            )
+          }
+          onMessageUpdated={(msg) =>
+            setAllMessages((prev) =>
+              prev.map((m) => (m.id === msg.id ? { ...m, ...msg } : m))
+            )
+          }
+          onMessageDeleted={(msgId) =>
+            setAllMessages((prev) => prev.filter((m) => m.id !== msgId))
+          }
         />
       )}
 
@@ -2071,7 +2280,7 @@ function App() {
           onSendFriendRequest={handleSendFriendRequest}
           onAcceptFriendRequest={handleAcceptFriendRequest}
           onRemoveFriendship={handleRemoveFriendship}
-          onStartChat={(peer) => setActiveChatUser(peer)}
+          onStartChat={handleOpenChat}
           onRequireAuth={(msg) => requireAuth(msg)}
           onViewImage={(url) => setViewingImage(url)}
           onClose={() => setViewingProfile(null)}
