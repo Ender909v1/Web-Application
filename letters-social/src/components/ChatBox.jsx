@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { supabase } from "../lib/supabase";
 import EmotePicker from "./EmotePicker";
 import RichText from "./RichText";
@@ -15,14 +15,46 @@ function formatMsgTime(iso) {
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
 
+function getDateKey(iso) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+function formatDateDivider(iso) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const dd = String(d.getDate()).padStart(2, "0");
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const yyyy = d.getFullYear();
+  const full = `${dd}/${mm}/${yyyy}`;
+
+  const now = new Date();
+  const todayKey = getDateKey(now.toISOString());
+  const yest = new Date(now);
+  yest.setDate(now.getDate() - 1);
+  const yestKey = getDateKey(yest.toISOString());
+  const key = getDateKey(iso);
+
+  if (key === todayKey) return `Hôm nay · ${full}`;
+  if (key === yestKey) return `Hôm qua · ${full}`;
+  return full;
+}
+
 function ChatBox({ currentUser, peer, onClose }) {
   const [messages, setMessages] = useState([]);
   const [text, setText] = useState("");
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
+  const [openMenuId, setOpenMenuId] = useState(null);
+  const [menuPos, setMenuPos] = useState({ down: false, left: false });
+  const [editingId, setEditingId] = useState(null);
+  const [editText, setEditText] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
   const bottomRef = useRef(null);
   const inputRef = useRef(null);
+  const editInputRef = useRef(null);
 
   useEffect(() => {
     if (!supabase || !currentUser?.id || !peer?.id) return;
@@ -64,6 +96,26 @@ function ChatBox({ currentUser, peer, onClose }) {
           );
         }
       )
+      .on(
+        "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "messages" },
+        (payload) => {
+          const msg = payload.new;
+          if (!msg?.id) return;
+          setMessages((prev) =>
+            prev.map((m) => (m.id === msg.id ? { ...m, ...msg } : m))
+          );
+        }
+      )
+      .on(
+        "postgres_changes",
+        { event: "DELETE", schema: "public", table: "messages" },
+        (payload) => {
+          const oldId = payload.old?.id;
+          if (!oldId) return;
+          setMessages((prev) => prev.filter((m) => m.id !== oldId));
+        }
+      )
       .subscribe();
 
     return () => {
@@ -75,6 +127,25 @@ function ChatBox({ currentUser, peer, onClose }) {
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages.length]);
+
+  useEffect(() => {
+    if (openMenuId === null) return;
+    function handleOutsideClick(e) {
+      if (e.target instanceof Element && e.target.closest(".chat-msg-menu-wrap")) {
+        return;
+      }
+      setOpenMenuId(null);
+    }
+    function handleKeyDown(e) {
+      if (e.key === "Escape") setOpenMenuId(null);
+    }
+    document.addEventListener("mousedown", handleOutsideClick);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideClick);
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [openMenuId]);
 
   async function handleSend(e) {
     e.preventDefault();
@@ -100,6 +171,97 @@ function ChatBox({ currentUser, peer, onClose }) {
       setMessages((prev) => (prev.some((m) => m.id === data.id) ? prev : [...prev, data]));
     }
     setSending(false);
+  }
+
+  function startEdit(msg) {
+    setOpenMenuId(null);
+    setEditingId(msg.id);
+    setEditText(msg.content || "");
+    setError("");
+    requestAnimationFrame(() => {
+      editInputRef.current?.focus();
+    });
+  }
+
+  function cancelEdit() {
+    setEditingId(null);
+    setEditText("");
+  }
+
+  async function handleSaveEdit(e, msg) {
+    e.preventDefault();
+    const trimmed = editText.trim();
+    if (!trimmed || !supabase || !currentUser?.id) return;
+    if (trimmed === (msg.content || "").trim()) {
+      cancelEdit();
+      return;
+    }
+
+    setSavingEdit(true);
+    setError("");
+    const editedAt = new Date().toISOString();
+    const { data, error: updateErr } = await supabase
+      .from("messages")
+      .update({ content: trimmed, edited_at: editedAt })
+      .eq("id", msg.id)
+      .eq("sender_id", currentUser.id)
+      .select()
+      .single();
+
+    if (updateErr) {
+      setError("Không thể chỉnh sửa tin nhắn.");
+    } else {
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === msg.id
+            ? { ...m, ...(data || { content: trimmed, edited_at: editedAt }) }
+            : m
+        )
+      );
+      cancelEdit();
+    }
+    setSavingEdit(false);
+  }
+
+  function handleToggleMenu(e, msgId) {
+    if (openMenuId === msgId) {
+      setOpenMenuId(null);
+      return;
+    }
+    const btnRect = e.currentTarget.getBoundingClientRect();
+    const listEl = e.currentTarget.closest(".chat-messages");
+    if (listEl) {
+      const listRect = listEl.getBoundingClientRect();
+      const spaceAbove = btnRect.top - listRect.top;
+      const spaceLeft = btnRect.right - listRect.left;
+      setMenuPos({
+        down: spaceAbove < 88,
+        left: spaceLeft < 124,
+      });
+    } else {
+      setMenuPos({ down: false, left: false });
+    }
+    setOpenMenuId(msgId);
+  }
+
+  async function handleDeleteMessage(msgId) {
+    setOpenMenuId(null);
+    if (!supabase || !currentUser?.id) return;
+
+    const prevMessages = messages;
+    setMessages((prev) => prev.filter((m) => m.id !== msgId));
+    if (editingId === msgId) cancelEdit();
+
+    const { error: delErr } = await supabase
+      .from("messages")
+      .delete()
+      .eq("id", msgId)
+      .eq("sender_id", currentUser.id);
+
+    if (delErr) {
+      setMessages(prevMessages);
+      setError("Không thể xóa tin nhắn.");
+    }
   }
 
   function insertEmote(emote) {
@@ -141,23 +303,124 @@ function ChatBox({ currentUser, peer, onClose }) {
         ) : messages.length === 0 ? (
           <p className="chat-hint">Hãy gửi lời chào tới {peer.display_name}!</p>
         ) : (
-          messages.map((msg) => {
+          messages.map((msg, idx) => {
             const mine = msg.sender_id === currentUser.id;
+            const currentDateKey = getDateKey(msg.created_at);
+            const prevDateKey = idx > 0 ? getDateKey(messages[idx - 1].created_at) : "";
+            const showDateDivider = currentDateKey && currentDateKey !== prevDateKey;
+            const isEditing = editingId === msg.id;
+            const isMenuOpen = openMenuId === msg.id;
+
             return (
-              <div
-                key={msg.id}
-                className={`chat-bubble-row ${mine ? "chat-bubble-row--mine" : ""}`}
-              >
-                <div className={`chat-bubble ${mine ? "chat-bubble--mine" : ""}`}>
-                  <p>
-                    <RichText
-                      text={msg.content}
-                      linkClassName={mine ? "post-link post-link--on-primary" : "post-link"}
-                    />
-                  </p>
-                  <span>{formatMsgTime(msg.created_at)}</span>
+              <Fragment key={msg.id}>
+                {showDateDivider && (
+                  <div className="chat-date-divider" role="separator">
+                    <hr />
+                    <span>{formatDateDivider(msg.created_at)}</span>
+                    <hr />
+                  </div>
+                )}
+
+                <div
+                  className={`chat-bubble-row ${mine ? "chat-bubble-row--mine" : ""}`}
+                >
+                  <div className={`chat-msg-stack ${mine ? "chat-msg-stack--mine" : ""}`}>
+                    <div className="chat-bubble-line">
+                      {mine && !isEditing && (
+                        <div className="chat-msg-menu-wrap">
+                          <button
+                            type="button"
+                            className={`chat-more-btn ${isMenuOpen ? "chat-more-btn--open" : ""}`}
+                            onClick={(e) => handleToggleMenu(e, msg.id)}
+                            aria-label="Tùy chọn tin nhắn"
+                            aria-expanded={isMenuOpen}
+                            title="Chỉnh sửa hoặc xóa"
+                          >
+                            ⋮
+                          </button>
+
+                          {isMenuOpen && (
+                            <div
+                              className={`chat-msg-menu ${menuPos.down ? "chat-msg-menu--down" : ""} ${menuPos.left ? "chat-msg-menu--left" : ""}`}
+                              role="menu"
+                            >
+                              <button
+                                type="button"
+                                role="menuitem"
+                                className="chat-msg-menu-item"
+                                onClick={() => startEdit(msg)}
+                              >
+                                Chỉnh sửa
+                              </button>
+                              <button
+                                type="button"
+                                role="menuitem"
+                                className="chat-msg-menu-item chat-msg-menu-item--danger"
+                                onClick={() => handleDeleteMessage(msg.id)}
+                              >
+                                Xóa
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {isEditing ? (
+                        <form
+                          className="chat-edit-form"
+                          onSubmit={(e) => handleSaveEdit(e, msg)}
+                        >
+                          <input
+                            ref={editInputRef}
+                            type="text"
+                            className="chat-edit-input"
+                            value={editText}
+                            onChange={(e) => setEditText(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Escape") cancelEdit();
+                            }}
+                            disabled={savingEdit}
+                            aria-label="Chỉnh sửa tin nhắn"
+                          />
+                          <div className="chat-edit-actions">
+                            <button
+                              type="submit"
+                              className="chat-edit-save"
+                              disabled={savingEdit || !editText.trim()}
+                            >
+                              Lưu
+                            </button>
+                            <button
+                              type="button"
+                              className="chat-edit-cancel"
+                              onClick={cancelEdit}
+                              disabled={savingEdit}
+                            >
+                              Hủy
+                            </button>
+                          </div>
+                        </form>
+                      ) : (
+                        <div className={`chat-bubble ${mine ? "chat-bubble--mine" : ""}`}>
+                          <p>
+                            <RichText
+                              text={msg.content}
+                              linkClassName={
+                                mine ? "post-link post-link--on-primary" : "post-link"
+                              }
+                            />
+                          </p>
+                        </div>
+                      )}
+                    </div>
+
+                    <span className="chat-msg-time">
+                      {formatMsgTime(msg.created_at)}
+                      {msg.edited_at ? " · Đã chỉnh sửa" : ""}
+                    </span>
+                  </div>
                 </div>
-              </div>
+              </Fragment>
             );
           })
         )}
