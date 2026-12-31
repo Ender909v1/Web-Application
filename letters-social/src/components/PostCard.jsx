@@ -61,6 +61,7 @@ function PostCard({
   post,
   currentUser,
   isHighlighted = false,
+  autoOpenComments = false,
   onLike,
   onAddComment,
   onRequireAuth,
@@ -70,6 +71,7 @@ function PostCard({
   console.log("Render PostCard:", post.id);
   const [showComments, setShowComments] = useState(false);
   const [commentText, setCommentText] = useState("");
+  const [replyingTo, setReplyingTo] = useState(null);
   const [expanded, setExpanded] = useState(false);
   const colorIndex = Math.abs(Number(post.id) || 1) % AVATAR_COLORS.length;
   const avatarBg = post.avatarColor || AVATAR_COLORS[colorIndex];
@@ -78,6 +80,36 @@ function PostCard({
   const customTextStyle = getPostTextStyle(post.textStyle);
   const mediaList = normalizePostMedia(post);
   const commentInputRef = useRef(null);
+  const commentsOpen = showComments || (isHighlighted && autoOpenComments);
+
+  const topLevelComments = [];
+  const repliesByParent = new Map();
+  const commentIdSet = new Set(post.comments.map((c) => String(c.id)));
+  for (const c of post.comments) {
+    if (c.parentId && commentIdSet.has(String(c.parentId))) {
+      const key = String(c.parentId);
+      if (!repliesByParent.has(key)) repliesByParent.set(key, []);
+      repliesByParent.get(key).push(c);
+    } else {
+      topLevelComments.push(c);
+    }
+  }
+
+  function startReply(comment) {
+    if (!currentUser) {
+      onRequireAuth();
+      return;
+    }
+    setShowComments(true);
+    setReplyingTo({
+      rootCommentId: comment.parentId || comment.id,
+      replyToAuthor: comment.author,
+      replyToUserId: comment.userId || null,
+    });
+    requestAnimationFrame(() => {
+      commentInputRef.current?.focus();
+    });
+  }
 
   function insertCommentEmote(emote) {
     const el = commentInputRef.current;
@@ -103,8 +135,81 @@ function PostCard({
       return;
     }
     if (!commentText.trim()) return;
-    onAddComment(post.id, commentText);
+    onAddComment(post.id, commentText, replyingTo);
     setCommentText("");
+    setReplyingTo(null);
+  }
+
+  function renderCommentBody(c, isReply) {
+    return (
+      <div className={`comment-item ${isReply ? "comment-item--reply" : ""}`}>
+        <button
+          type="button"
+          className="comment-avatar-btn"
+          onClick={() =>
+            onViewProfile({
+              userId: c.userId || null,
+              name: c.author,
+              avatarUrl: c.avatarUrl || null,
+              avatarColor: c.avatarColor || "#2563eb",
+            })
+          }
+          title={`Xem trang cá nhân ${c.author}`}
+        >
+          {c.avatarUrl ? (
+            <img
+              src={c.avatarUrl}
+              alt={c.author}
+              className={`comment-avatar comment-avatar--img ${isReply ? "comment-avatar--sm" : ""}`}
+            />
+          ) : (
+            <div
+              className={`comment-avatar ${isReply ? "comment-avatar--sm" : ""}`}
+              style={c.avatarColor ? { background: c.avatarColor, color: "#ffffff" } : undefined}
+              aria-hidden="true"
+            >
+              {getInitials(c.author)}
+            </div>
+          )}
+        </button>
+        <div className="comment-content-col">
+          <div className="comment-bubble">
+            <div className="comment-header">
+              <button
+                type="button"
+                className="comment-author comment-author-btn"
+                onClick={() =>
+                  onViewProfile({
+                    userId: c.userId || null,
+                    name: c.author,
+                    avatarUrl: c.avatarUrl || null,
+                    avatarColor: c.avatarColor || "#2563eb",
+                  })
+                }
+              >
+                {c.author}
+              </button>
+              <span className="comment-time">{c.time}</span>
+            </div>
+            <p className="comment-text">
+              {isReply && c.replyToAuthor && (
+                <span className="comment-reply-mention">@{c.replyToAuthor} </span>
+              )}
+              {c.text}
+            </p>
+          </div>
+          <div className="comment-footer-actions">
+            <button
+              type="button"
+              className="comment-reply-btn"
+              onClick={() => startReply(c)}
+            >
+              Trả lời
+            </button>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -225,9 +330,9 @@ function PostCard({
         <div className="action-buttons">
           <button
             type="button"
-            className={`comment-toggle-btn ${showComments ? "comment-toggle-btn--active" : ""}`}
+            className={`comment-toggle-btn ${commentsOpen ? "comment-toggle-btn--active" : ""}`}
             onClick={() => setShowComments((prev) => !prev)}
-            aria-expanded={showComments}
+            aria-expanded={commentsOpen}
           >
             <CommentIcon />
             Bình luận
@@ -244,103 +349,92 @@ function PostCard({
         </div>
       </div>
 
-      {showComments && (
+      {commentsOpen && (
         <div className="comments-section">
           {post.comments.length === 0 ? (
             <p className="comments-empty">Chưa có bình luận nào.</p>
           ) : (
             <ul className="comments-list">
-              {post.comments.map((c) => (
-                <li key={c.id} className="comment-item">
-                  <button
-                    type="button"
-                    className="comment-avatar-btn"
-                    onClick={() =>
-                      onViewProfile({
-                        userId: c.userId || null,
-                        name: c.author,
-                        avatarUrl: c.avatarUrl || null,
-                        avatarColor: c.avatarColor || "#2563eb",
-                      })
-                    }
-                    title={`Xem trang cá nhân ${c.author}`}
-                  >
-                    {c.avatarUrl ? (
-                      <img src={c.avatarUrl} alt={c.author} className="comment-avatar comment-avatar--img" />
-                    ) : (
-                      <div
-                        className="comment-avatar"
-                        style={c.avatarColor ? { background: c.avatarColor, color: "#ffffff" } : undefined}
-                        aria-hidden="true"
-                      >
-                        {getInitials(c.author)}
-                      </div>
+              {topLevelComments.map((c) => {
+                const replies = repliesByParent.get(String(c.id)) || [];
+                return (
+                  <li key={c.id} className="comment-thread">
+                    {renderCommentBody(c, false)}
+                    {replies.length > 0 && (
+                      <ul className="comment-replies-list">
+                        {replies.map((reply) => (
+                          <li key={reply.id}>
+                            {renderCommentBody(reply, true)}
+                          </li>
+                        ))}
+                      </ul>
                     )}
-                  </button>
-                  <div className="comment-bubble">
-                    <div className="comment-header">
-                      <button
-                        type="button"
-                        className="comment-author comment-author-btn"
-                        onClick={() =>
-                          onViewProfile({
-                            userId: c.userId || null,
-                            name: c.author,
-                            avatarUrl: c.avatarUrl || null,
-                            avatarColor: c.avatarColor || "#2563eb",
-                          })
-                        }
-                      >
-                        {c.author}
-                      </button>
-                      <span className="comment-time">{c.time}</span>
-                    </div>
-                    <p className="comment-text">{c.text}</p>
-                  </div>
-                </li>
-              ))}
+                  </li>
+                );
+              })}
             </ul>
           )}
 
           {currentUser ? (
-            <form className="comment-form" onSubmit={handleSubmit}>
-              {currentUser.avatarUrl ? (
-                <img
-                  src={currentUser.avatarUrl}
-                  alt={currentUser.displayName}
-                  className="comment-avatar comment-avatar--img"
-                />
-              ) : (
-                <div
-                  className="comment-avatar"
-                  style={
-                    currentUser.avatarColor
-                      ? { background: currentUser.avatarColor, color: "#ffffff" }
-                      : undefined
-                  }
-                  aria-hidden="true"
-                >
-                  {getInitials(currentUser.displayName)}
+            <div className="comment-composer-wrap">
+              {replyingTo && (
+                <div className="replying-banner">
+                  <span>
+                    Đang trả lời <strong>{replyingTo.replyToAuthor}</strong>
+                  </span>
+                  <button
+                    type="button"
+                    className="replying-cancel-btn"
+                    onClick={() => setReplyingTo(null)}
+                    aria-label="Hủy trả lời"
+                  >
+                    ✕
+                  </button>
                 </div>
               )}
-              <input
-                ref={commentInputRef}
-                type="text"
-                className="comment-input"
-                placeholder={`Viết bình luận với tư cách ${currentUser.displayName}...`}
-                value={commentText}
-                onChange={(e) => setCommentText(e.target.value)}
-                aria-label="Viết bình luận"
-              />
-              <EmotePicker onSelect={insertCommentEmote} align="right" label="😀" />
-              <button
-                type="submit"
-                className="comment-submit-btn"
-                disabled={!commentText.trim()}
-              >
-                Gửi
-              </button>
-            </form>
+              <form className="comment-form" onSubmit={handleSubmit}>
+                {currentUser.avatarUrl ? (
+                  <img
+                    src={currentUser.avatarUrl}
+                    alt={currentUser.displayName}
+                    className="comment-avatar comment-avatar--img"
+                  />
+                ) : (
+                  <div
+                    className="comment-avatar"
+                    style={
+                      currentUser.avatarColor
+                        ? { background: currentUser.avatarColor, color: "#ffffff" }
+                        : undefined
+                    }
+                    aria-hidden="true"
+                  >
+                    {getInitials(currentUser.displayName)}
+                  </div>
+                )}
+                <input
+                  ref={commentInputRef}
+                  type="text"
+                  className="comment-input"
+                  placeholder={
+                    replyingTo
+                      ? `Trả lời ${replyingTo.replyToAuthor}...`
+                      : `Viết bình luận với tư cách ${currentUser.displayName}...`
+                  }
+                  value={commentText}
+                  onChange={(e) => setCommentText(e.target.value)}
+                  aria-label={replyingTo ? `Trả lời ${replyingTo.replyToAuthor}` : "Viết bình luận"}
+                />
+                <EmotePicker onSelect={insertCommentEmote} align="right" label="😀" />
+                <button
+                  type="submit"
+                  className="comment-submit-btn"
+                  disabled={!commentText.trim()}
+                >
+                  Gửi
+                </button>
+              </form>
+            </div>
           ) : (
             <button
               type="button"

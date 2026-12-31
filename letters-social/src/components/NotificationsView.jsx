@@ -41,6 +41,15 @@ function NotifTypeBadge({ type }) {
           </svg>
         </span>
       );
+    case "reply":
+      return (
+        <span className="notif-type-dot notif-type-dot--reply" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+            <polyline points="9 14 4 9 9 4" />
+            <path d="M20 20v-7a4 4 0 0 0-4-4H4" />
+          </svg>
+        </span>
+      );
     case "follow":
       return (
         <span className="notif-type-dot notif-type-dot--follow" aria-hidden="true">
@@ -69,6 +78,8 @@ function getActionText(type) {
       return "đã thích bài viết của bạn";
     case "comment":
       return "đã bình luận bài viết của bạn";
+    case "reply":
+      return "đã trả lời bình luận của bạn";
     case "follow":
       return "đã bắt đầu theo dõi bạn";
     case "friend_request":
@@ -117,10 +128,15 @@ function NotificationsView({
     if (!notif.is_read) {
       onMarkRead(notif.id);
     }
-    if ((notif.type === "like" || notif.type === "comment") && notif.post_id) {
+    if (
+      (notif.type === "like" || notif.type === "comment" || notif.type === "reply") &&
+      notif.post_id
+    ) {
       const targetPost = posts.find((p) => String(p.id) === String(notif.post_id));
       if (targetPost) {
-        onOpenPost(targetPost.id);
+        onOpenPost(targetPost.id, {
+          openComments: notif.type === "comment" || notif.type === "reply",
+        });
         return;
       }
     }

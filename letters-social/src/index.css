@@ -4115,3 +4115,127 @@ html[data-theme="dark"] .right-req-decline {
   background: #374151;
   color: #e2e8f0;
 }
+
+
+/* Threaded comment replies & reply notifications */
+.comment-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.comment-content-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.comment-footer-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-left: 8px;
+}
+
+.comment-reply-btn {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: #64748b;
+  font-family: inherit;
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.comment-reply-btn:hover {
+  color: #2563eb;
+  text-decoration: underline;
+}
+
+.comment-replies-list {
+  list-style: none;
+  margin: 0 0 0 36px;
+  padding: 2px 0 0 12px;
+  border-left: 2px solid #e2e8f0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.comment-avatar--sm {
+  width: 24px;
+  height: 24px;
+  font-size: 0.68rem;
+}
+
+.comment-reply-mention {
+  color: #2563eb;
+  font-weight: 600;
+}
+
+.comment-composer-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.replying-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1e3a8a;
+  font-size: 0.8rem;
+}
+
+.replying-cancel-btn {
+  border: 0;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: transparent;
+  color: #475569;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.replying-cancel-btn:hover {
+  background: rgba(37, 99, 235, 0.12);
+  color: #1d4ed8;
+}
+
+.notif-type-dot--reply {
+  background: #4f46e5;
+}
+
+html[data-theme="dark"] .comment-replies-list {
+  border-left-color: #374151;
+}
+
+html[data-theme="dark"] .comment-reply-btn {
+  color: #94a3b8;
+}
+
+html[data-theme="dark"] .comment-reply-btn:hover {
+  color: #93c5fd;
+}
+
+html[data-theme="dark"] .comment-reply-mention {
+  color: #60a5fa;
+}
+
+html[data-theme="dark"] .replying-banner {
+  background: rgba(37, 99, 235, 0.18);
+  border-color: #2563eb;
+  color: #dbeafe;
+}
+
+html[data-theme="dark"] .replying-cancel-btn {
+  color: #cbd5e1;
+}

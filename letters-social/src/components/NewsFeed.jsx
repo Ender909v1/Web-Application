@@ -5,6 +5,7 @@ function NewsFeed({
   posts,
   currentUser,
   highlightedPostId = null,
+  autoOpenComments = false,
   onLike,
   onAddComment,
   onRequireAuth,
@@ -36,6 +37,7 @@ function NewsFeed({
           isHighlighted={
             highlightedPostId !== null && String(highlightedPostId) === String(post.id)
           }
+          autoOpenComments={autoOpenComments}
           onLike={onLike}
           onAddComment={onAddComment}
           onRequireAuth={onRequireAuth}

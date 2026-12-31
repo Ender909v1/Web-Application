@@ -110,7 +110,7 @@ function App() {
 
   const [activeTab, setActiveTab] = useState("home"); // "home" | "search" | "notifications" | "people" | "liked" | "followed" | "settings"
   const [peopleSubTab, setPeopleSubTab] = useState("all"); // "all" | "incoming" | "outgoing"
-  const [highlightedPostId, setHighlightedPostId] = useState(null);
+  const [highlightTarget, setHighlightTarget] = useState(null); // { postId, openComments } | null
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [showFeed, setShowFeed] = useState(true);
@@ -526,6 +526,8 @@ function App() {
             .sort((a, b) => new Date(a.created_at) - new Date(b.created_at))
             .map((c) => ({
               id: c.id,
+              parentId: c.parent_id || null,
+              replyToAuthor: c.reply_to_author || null,
               userId: c.user_id || null,
               author: c.author,
               avatarColor: c.author_avatar_color || null,
@@ -824,13 +826,16 @@ function App() {
     }
   }
 
-  function handleOpenPostFromNotification(postId) {
+  function handleOpenPostFromNotification(postId, options = {}) {
     setActiveTab("search");
     setSearchQuery("");
     setSelectedTopic("Tất cả");
     setLikedOnly(false);
     setShowFeed(true);
-    setHighlightedPostId(postId);
+    setHighlightTarget({
+      postId,
+      openComments: Boolean(options.openComments),
+    });
     setTimeout(() => {
       const el = document.getElementById(`post-${postId}`);
       if (el) {
@@ -838,10 +843,10 @@ function App() {
       }
     }, 80);
     setTimeout(() => {
-      setHighlightedPostId((prev) =>
-        String(prev) === String(postId) ? null : prev
+      setHighlightTarget((prev) =>
+        prev && String(prev.postId) === String(postId) ? null : prev
       );
-    }, 3000);
+    }, 3500);
   }
 
   async function handleToggleFollow(targetUserId) {
@@ -1063,7 +1068,7 @@ function App() {
     }
   }
 
-  async function handleAddComment(postId, text) {
+  async function handleAddComment(postId, text, replyMeta = null) {
     if (!currentUser) {
       requireAuth("Đăng nhập hoặc đăng ký để bình luận.");
       return;
@@ -1076,10 +1081,15 @@ function App() {
     const author = currentUser.displayName;
     const avatarColor = currentUser.avatarColor || null;
     const avatarUrl = currentUser.avatarUrl || null;
+    const parentId = replyMeta?.rootCommentId || null;
+    const replyToAuthor = replyMeta?.replyToAuthor || null;
+    const replyToUserId = replyMeta?.replyToUserId || null;
 
     const tempId = `temp-${Date.now()}`;
     const optimistic = {
       id: tempId,
+      parentId,
+      replyToAuthor,
       userId: currentUser.id,
       author,
       avatarColor,
@@ -1108,10 +1118,17 @@ function App() {
     );
 
     if (supabase && target?.dbId) {
+      const numericParentId =
+        parentId !== null && Number.isFinite(Number(parentId))
+          ? Number(parentId)
+          : null;
+
       const { data: inserted } = await supabase
         .from("comments")
         .insert({
           post_id: target.dbId,
+          parent_id: numericParentId,
+          reply_to_author: replyToAuthor,
           user_id: currentUser.id,
           author,
           author_avatar_url: avatarUrl,
@@ -1128,13 +1145,31 @@ function App() {
               ? {
                   ...post,
                   comments: post.comments.map((c) =>
-                    c.id === tempId ? { ...c, id: inserted.id } : c
+                    c.id === tempId
+                      ? {
+                          ...c,
+                          id: inserted.id,
+                          parentId: inserted.parent_id || parentId,
+                        }
+                      : c
                   ),
                 }
               : post
           )
         );
-        if (target.userId && target.userId !== currentUser.id) {
+        if (replyToUserId && replyToUserId !== currentUser.id) {
+          createNotification({
+            targetUserId: replyToUserId,
+            type: "reply",
+            postId: target.dbId,
+            message: trimmed,
+          });
+        }
+        if (
+          target.userId &&
+          target.userId !== currentUser.id &&
+          target.userId !== replyToUserId
+        ) {
           createNotification({
             targetUserId: target.userId,
             type: "comment",
@@ -1204,11 +1239,13 @@ function App() {
   }
 
   async function handleAdminDeleteComment(postId, commentId) {
+    const keepComment = (c) =>
+      c.id !== commentId && String(c.parentId) !== String(commentId);
     if (String(postId).startsWith("api-")) {
       setApiPosts((prev) =>
         prev.map((p) =>
           p.id === postId
-            ? { ...p, comments: p.comments.filter((c) => c.id !== commentId) }
+            ? { ...p, comments: p.comments.filter(keepComment) }
             : p
         )
       );
@@ -1220,7 +1257,7 @@ function App() {
       setDbPosts((prev) =>
         prev.map((p) =>
           p.id === postId
-            ? { ...p, comments: p.comments.filter((c) => c.id !== commentId) }
+            ? { ...p, comments: p.comments.filter(keepComment) }
             : p
         )
       );
@@ -1479,7 +1516,8 @@ function App() {
                 <NewsFeed
                   posts={displayedPosts}
                   currentUser={currentUser}
-                  highlightedPostId={highlightedPostId}
+                  highlightedPostId={highlightTarget?.postId ?? null}
+                  autoOpenComments={Boolean(highlightTarget?.openComments)}
                   onLike={handleLike}
                   onAddComment={handleAddComment}
                   onRequireAuth={() => requireAuth("Đăng nhập hoặc đăng ký để bình luận.")}
