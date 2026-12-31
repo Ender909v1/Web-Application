@@ -1,4 +1,5 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { TOPICS } from "../data/posts";
 import { getPostTextStyle, normalizePostMedia } from "../utils/postFormat";
 import { sliceSafePreview } from "../utils/linkify";
 import EmotePicker from "./EmotePicker";
@@ -66,6 +67,11 @@ function PostCard({
   autoOpenComments = false,
   onLike,
   onAddComment,
+  onEditPost,
+  onDeletePost,
+  onEditComment,
+  onDeleteComment,
+  onViewEditHistory,
   onRequireAuth,
   onViewProfile,
   onViewImage,
@@ -75,6 +81,24 @@ function PostCard({
   const [commentText, setCommentText] = useState("");
   const [replyingTo, setReplyingTo] = useState(null);
   const [expanded, setExpanded] = useState(false);
+
+  // Post 3-dot menu, inline edit & delete confirm
+  const [postMenuOpen, setPostMenuOpen] = useState(false);
+  const [confirmDeletePost, setConfirmDeletePost] = useState(false);
+  const [deletingPost, setDeletingPost] = useState(false);
+  const [editingPost, setEditingPost] = useState(false);
+  const [editPostContent, setEditPostContent] = useState(post.content || "");
+  const [editPostTopic, setEditPostTopic] = useState(post.topic || TOPICS[0]);
+  const [savingPost, setSavingPost] = useState(false);
+  const [postEditError, setPostEditError] = useState("");
+
+  // Comment inline edit & delete confirm
+  const [editingCommentId, setEditingCommentId] = useState(null);
+  const [editCommentText, setEditCommentText] = useState("");
+  const [savingComment, setSavingComment] = useState(false);
+  const [commentEditError, setCommentEditError] = useState("");
+  const [confirmDeleteCommentId, setConfirmDeleteCommentId] = useState(null);
+
   const colorIndex = Math.abs(Number(post.id) || 1) % AVATAR_COLORS.length;
   const avatarBg = post.avatarColor || AVATAR_COLORS[colorIndex];
   const content = post.content || "";
@@ -82,7 +106,42 @@ function PostCard({
   const customTextStyle = getPostTextStyle(post.textStyle);
   const mediaList = normalizePostMedia(post);
   const commentInputRef = useRef(null);
+  const editPostTextareaRef = useRef(null);
+  const editCommentInputRef = useRef(null);
+  const postMenuRef = useRef(null);
   const commentsOpen = showComments || (isHighlighted && autoOpenComments);
+
+  const isPostOwner = Boolean(
+    currentUser && post.userId && currentUser.id === post.userId && !post.isApi
+  );
+  const isAdmin = Boolean(currentUser?.isAdmin);
+  const canEditPost = Boolean(isPostOwner && !currentUser?.isBanned && onEditPost);
+  const canDeletePost = Boolean((isPostOwner || isAdmin) && onDeletePost);
+  const hasPostMenu = canEditPost || canDeletePost;
+  const hasPostEditHistory = Boolean(
+    post.editedAt || (Array.isArray(post.editHistory) && post.editHistory.length > 0)
+  );
+
+  useEffect(() => {
+    if (!postMenuOpen) return;
+    function handleOutside(e) {
+      if (postMenuRef.current && postMenuRef.current.contains(e.target)) return;
+      setPostMenuOpen(false);
+      setConfirmDeletePost(false);
+    }
+    function handleKey(e) {
+      if (e.key === "Escape") {
+        setPostMenuOpen(false);
+        setConfirmDeletePost(false);
+      }
+    }
+    document.addEventListener("mousedown", handleOutside);
+    window.addEventListener("keydown", handleKey);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      window.removeEventListener("keydown", handleKey);
+    };
+  }, [postMenuOpen]);
 
   const topLevelComments = [];
   const repliesByParent = new Map();
@@ -95,6 +154,140 @@ function PostCard({
     } else {
       topLevelComments.push(c);
     }
+  }
+
+  function startEditPost() {
+    setPostMenuOpen(false);
+    setConfirmDeletePost(false);
+    setEditPostContent(post.content || "");
+    setEditPostTopic(post.topic || TOPICS[0]);
+    setPostEditError("");
+    setEditingPost(true);
+    requestAnimationFrame(() => {
+      editPostTextareaRef.current?.focus();
+    });
+  }
+
+  function cancelEditPost() {
+    setEditingPost(false);
+    setPostEditError("");
+  }
+
+  async function handleSavePostEdit(e) {
+    e.preventDefault();
+    const trimmed = editPostContent.trim();
+    if (!trimmed && mediaList.length === 0) {
+      setPostEditError("Nội dung bài viết không được để trống.");
+      return;
+    }
+    if (trimmed === (post.content || "").trim() && editPostTopic === (post.topic || TOPICS[0])) {
+      setEditingPost(false);
+      return;
+    }
+    setSavingPost(true);
+    setPostEditError("");
+    try {
+      await onEditPost(post.id, { content: trimmed, topic: editPostTopic });
+      setEditingPost(false);
+    } catch (err) {
+      setPostEditError(err?.message || "Không thể lưu chỉnh sửa bài viết.");
+    } finally {
+      setSavingPost(false);
+    }
+  }
+
+  async function handleConfirmDeletePost() {
+    setDeletingPost(true);
+    try {
+      await onDeletePost(post.id);
+    } finally {
+      setDeletingPost(false);
+      setPostMenuOpen(false);
+      setConfirmDeletePost(false);
+    }
+  }
+
+  function insertEditPostEmote(emote) {
+    const el = editPostTextareaRef.current;
+    if (!el) {
+      setEditPostContent((prev) => prev + emote);
+      return;
+    }
+    const start = el.selectionStart ?? editPostContent.length;
+    const end = el.selectionEnd ?? editPostContent.length;
+    const next = editPostContent.slice(0, start) + emote + editPostContent.slice(end);
+    setEditPostContent(next);
+    requestAnimationFrame(() => {
+      el.focus();
+      const pos = start + emote.length;
+      el.setSelectionRange(pos, pos);
+    });
+  }
+
+  function openPostHistory() {
+    onViewEditHistory?.({
+      kind: "post",
+      author: post.author,
+      currentContent: post.content || "",
+      currentTopic: post.topic || null,
+      currentAt: post.editedAt || post.createdAt || post.time,
+      history: Array.isArray(post.editHistory) ? post.editHistory : [],
+    });
+  }
+
+  function openCommentHistory(comment) {
+    onViewEditHistory?.({
+      kind: "comment",
+      author: comment.author,
+      currentContent: comment.text || "",
+      currentAt: comment.editedAt || comment.createdAt || comment.time,
+      history: Array.isArray(comment.editHistory) ? comment.editHistory : [],
+    });
+  }
+
+  function startEditComment(comment) {
+    setConfirmDeleteCommentId(null);
+    setEditingCommentId(comment.id);
+    setEditCommentText(comment.text || "");
+    setCommentEditError("");
+    requestAnimationFrame(() => {
+      editCommentInputRef.current?.focus();
+    });
+  }
+
+  function cancelEditComment() {
+    setEditingCommentId(null);
+    setEditCommentText("");
+    setCommentEditError("");
+  }
+
+  async function handleSaveCommentEdit(e, comment) {
+    e.preventDefault();
+    const trimmed = editCommentText.trim();
+    if (!trimmed) {
+      setCommentEditError("Nội dung bình luận không được để trống.");
+      return;
+    }
+    if (trimmed === (comment.text || "").trim()) {
+      cancelEditComment();
+      return;
+    }
+    setSavingComment(true);
+    setCommentEditError("");
+    try {
+      await onEditComment(post.id, comment.id, trimmed);
+      cancelEditComment();
+    } catch (err) {
+      setCommentEditError(err?.message || "Không thể chỉnh sửa bình luận.");
+    } finally {
+      setSavingComment(false);
+    }
+  }
+
+  async function handleConfirmDeleteComment(commentId) {
+    setConfirmDeleteCommentId(null);
+    if (editingCommentId === commentId) cancelEditComment();
+    await onDeleteComment?.(post.id, commentId);
   }
 
   function startReply(comment) {
@@ -143,6 +336,22 @@ function PostCard({
   }
 
   function renderCommentBody(c, isReply) {
+    const isPendingTemp = String(c.id).startsWith("temp-");
+    const isCommentOwner = Boolean(
+      !isPendingTemp && currentUser && c.userId && currentUser.id === c.userId
+    );
+    const canEditComment = Boolean(
+      isCommentOwner && !currentUser?.isBanned && onEditComment
+    );
+    const canDeleteComment = Boolean(
+      !isPendingTemp && (isCommentOwner || isAdmin) && onDeleteComment
+    );
+    const isEditingThis = editingCommentId === c.id;
+    const isConfirmingDel = confirmDeleteCommentId === c.id;
+    const hasCommentHistory = Boolean(
+      c.editedAt || (Array.isArray(c.editHistory) && c.editHistory.length > 0)
+    );
+
     return (
       <div className={`comment-item ${isReply ? "comment-item--reply" : ""}`}>
         <button
@@ -193,13 +402,53 @@ function PostCard({
               </button>
               <span className="comment-time">{c.time}</span>
             </div>
-            <p className="comment-text">
-              {isReply && c.replyToAuthor && (
-                <span className="comment-reply-mention">@{c.replyToAuthor} </span>
-              )}
-              <RichText text={c.text} />
-            </p>
+
+            {isEditingThis ? (
+              <form
+                className="comment-edit-form"
+                onSubmit={(e) => handleSaveCommentEdit(e, c)}
+              >
+                <input
+                  ref={editCommentInputRef}
+                  type="text"
+                  className="comment-edit-input"
+                  value={editCommentText}
+                  onChange={(e) => setEditCommentText(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") cancelEditComment();
+                  }}
+                  disabled={savingComment}
+                  aria-label="Chỉnh sửa bình luận"
+                />
+                {commentEditError && <p className="form-error">{commentEditError}</p>}
+                <div className="comment-edit-actions">
+                  <button
+                    type="submit"
+                    className="chat-edit-save"
+                    disabled={savingComment || !editCommentText.trim()}
+                  >
+                    {savingComment ? "Đang lưu..." : "Lưu"}
+                  </button>
+                  <button
+                    type="button"
+                    className="chat-edit-cancel"
+                    onClick={cancelEditComment}
+                    disabled={savingComment}
+                  >
+                    Hủy
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <p className="comment-text">
+                {isReply && c.replyToAuthor && (
+                  <span className="comment-reply-mention">@{c.replyToAuthor} </span>
+                )}
+                <RichText text={c.text} />
+              </p>
+            )}
           </div>
+
           <div className="comment-footer-actions">
             <button
               type="button"
@@ -208,6 +457,57 @@ function PostCard({
             >
               Trả lời
             </button>
+
+            {canEditComment && !isEditingThis && (
+              <button
+                type="button"
+                className="comment-reply-btn"
+                onClick={() => startEditComment(c)}
+              >
+                Chỉnh sửa
+              </button>
+            )}
+
+            {canDeleteComment && !isEditingThis && (
+              isConfirmingDel ? (
+                <span className="comment-delete-confirm">
+                  <span>Xóa?</span>
+                  <button
+                    type="button"
+                    className="comment-reply-btn comment-reply-btn--danger"
+                    onClick={() => handleConfirmDeleteComment(c.id)}
+                  >
+                    Xác nhận
+                  </button>
+                  <button
+                    type="button"
+                    className="comment-reply-btn"
+                    onClick={() => setConfirmDeleteCommentId(null)}
+                  >
+                    Hủy
+                  </button>
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  className="comment-reply-btn comment-reply-btn--danger"
+                  onClick={() => setConfirmDeleteCommentId(c.id)}
+                >
+                  Xóa
+                </button>
+              )
+            )}
+
+            {hasCommentHistory && (
+              <button
+                type="button"
+                className="comment-reply-btn comment-history-btn"
+                onClick={() => openCommentHistory(c)}
+                title="Xem lịch sử chỉnh sửa bình luận"
+              >
+                Đã chỉnh sửa
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -220,55 +520,207 @@ function PostCard({
       className={`post-card ${isHighlighted ? "post-card--highlighted" : ""}`}
     >
       <div className="post-meta">
-        <button
-          type="button"
-          className="post-author post-author-btn"
-          onClick={() =>
-            onViewProfile({
-              userId: post.userId || null,
-              name: post.author,
-              avatarUrl: post.authorAvatarUrl || null,
-              avatarColor: avatarBg,
-            })
-          }
-          title={`Xem thông tin ${post.author}`}
-        >
-          {post.authorAvatarUrl ? (
-            <img
-              src={post.authorAvatarUrl}
-              alt={post.author}
-              className="avatar avatar--img"
-            />
-          ) : (
-            <div className="avatar" style={{ background: avatarBg }} aria-hidden="true">
-              {getInitials(post.author)}
-            </div>
-          )}
-          <div>
-            <strong>{post.author}</strong>
-            <span className="post-time">{post.time}</span>
-          </div>
-        </button>
-        {post.topic && <span className="topic-badge">{post.topic}</span>}
-      </div>
-
-      {content && (
-        <div className="post-content-wrap">
-          <p className="post-content" style={customTextStyle}>
-            <RichText
-              text={expanded || !isLongPost ? content : sliceSafePreview(content, 120)}
-            />
-          </p>
-          {isLongPost && (
+        <div className="post-author">
+          <button
+            type="button"
+            className="post-author-avatar-btn"
+            onClick={() =>
+              onViewProfile({
+                userId: post.userId || null,
+                name: post.author,
+                avatarUrl: post.authorAvatarUrl || null,
+                avatarColor: avatarBg,
+              })
+            }
+            title={`Xem thông tin ${post.author}`}
+          >
+            {post.authorAvatarUrl ? (
+              <img
+                src={post.authorAvatarUrl}
+                alt={post.author}
+                className="avatar avatar--img"
+              />
+            ) : (
+              <div className="avatar" style={{ background: avatarBg }} aria-hidden="true">
+                {getInitials(post.author)}
+              </div>
+            )}
+          </button>
+          <div className="post-author-info">
             <button
               type="button"
-              className="read-more-btn"
-              onClick={() => setExpanded((v) => !v)}
+              className="post-author-name-btn"
+              onClick={() =>
+                onViewProfile({
+                  userId: post.userId || null,
+                  name: post.author,
+                  avatarUrl: post.authorAvatarUrl || null,
+                  avatarColor: avatarBg,
+                })
+              }
             >
-              {expanded ? "Thu gọn" : "Xem thêm"}
+              <strong>{post.author}</strong>
             </button>
+            <div className="post-time-row">
+              <span className="post-time">{post.time}</span>
+              {hasPostEditHistory && (
+                <>
+                  <span className="post-time-dot" aria-hidden="true">·</span>
+                  <button
+                    type="button"
+                    className="edited-history-btn"
+                    onClick={openPostHistory}
+                    title="Xem lịch sử chỉnh sửa bài viết"
+                  >
+                    Đã chỉnh sửa
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <div className="post-meta-right">
+          {post.topic && <span className="topic-badge">{post.topic}</span>}
+
+          {hasPostMenu && (
+            <div className="post-menu-wrap" ref={postMenuRef}>
+              <button
+                type="button"
+                className={`post-more-btn ${postMenuOpen ? "post-more-btn--open" : ""}`}
+                onClick={() => {
+                  setPostMenuOpen((v) => !v);
+                  setConfirmDeletePost(false);
+                }}
+                aria-label="Tùy chọn bài viết"
+                aria-expanded={postMenuOpen}
+                title="Tùy chọn bài viết"
+              >
+                ⋮
+              </button>
+
+              {postMenuOpen && (
+                <div className="post-action-menu" role="menu">
+                  {canEditPost && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="post-action-menu-item"
+                      onClick={startEditPost}
+                    >
+                      Chỉnh sửa
+                    </button>
+                  )}
+
+                  {canDeletePost && (
+                    confirmDeletePost ? (
+                      <div className="post-delete-confirm">
+                        <span>Xóa bài viết?</span>
+                        <div className="post-delete-confirm-btns">
+                          <button
+                            type="button"
+                            className="post-confirm-del-btn"
+                            onClick={handleConfirmDeletePost}
+                            disabled={deletingPost}
+                          >
+                            {deletingPost ? "Đang xóa..." : "Xác nhận"}
+                          </button>
+                          <button
+                            type="button"
+                            className="post-confirm-cancel-btn"
+                            onClick={() => setConfirmDeletePost(false)}
+                            disabled={deletingPost}
+                          >
+                            Hủy
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="post-action-menu-item post-action-menu-item--danger"
+                        onClick={() => setConfirmDeletePost(true)}
+                      >
+                        Xóa bài viết
+                      </button>
+                    )
+                  )}
+                </div>
+              )}
+            </div>
           )}
         </div>
+      </div>
+
+      {editingPost ? (
+        <form className="post-edit-form" onSubmit={handleSavePostEdit}>
+          <div className="post-edit-head">
+            <select
+              className="topic-select post-edit-topic"
+              value={editPostTopic}
+              onChange={(e) => setEditPostTopic(e.target.value)}
+              aria-label="Chủ đề bài viết"
+              disabled={savingPost}
+            >
+              {TOPICS.map((t) => (
+                <option key={t} value={t}>
+                  {t}
+                </option>
+              ))}
+            </select>
+            <EmotePicker onSelect={insertEditPostEmote} align="right" label="😀" />
+          </div>
+          <textarea
+            ref={editPostTextareaRef}
+            className="post-edit-textarea"
+            rows={4}
+            value={editPostContent}
+            onChange={(e) => setEditPostContent(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") cancelEditPost();
+            }}
+            placeholder="Chỉnh sửa nội dung bài viết..."
+            disabled={savingPost}
+          />
+          {postEditError && <p className="form-error">{postEditError}</p>}
+          <div className="post-edit-actions">
+            <button
+              type="button"
+              className="mini-action-btn"
+              onClick={cancelEditPost}
+              disabled={savingPost}
+            >
+              Hủy
+            </button>
+            <button
+              type="submit"
+              className="mini-action-btn mini-action-btn--primary"
+              disabled={savingPost}
+            >
+              {savingPost ? "Đang lưu..." : "Lưu thay đổi"}
+            </button>
+          </div>
+        </form>
+      ) : (
+        content && (
+          <div className="post-content-wrap">
+            <p className="post-content" style={customTextStyle}>
+              <RichText
+                text={expanded || !isLongPost ? content : sliceSafePreview(content, 120)}
+              />
+            </p>
+            {isLongPost && (
+              <button
+                type="button"
+                className="read-more-btn"
+                onClick={() => setExpanded((v) => !v)}
+              >
+                {expanded ? "Thu gọn" : "Xem thêm"}
+              </button>
+            )}
+          </div>
+        )
       )}
 
       {mediaList.length > 0 && (

@@ -28,6 +28,11 @@ export default function HomePage({
   onShowAllHomePosts,
   onLike,
   onAddComment,
+  onEditPost,
+  onDeletePost,
+  onEditComment,
+  onDeleteComment,
+  onViewEditHistory,
   onRequireAuth,
   onViewProfile,
   onViewImage,
@@ -143,6 +148,11 @@ export default function HomePage({
             autoOpenComments={autoOpenComments}
             onLike={onLike}
             onAddComment={onAddComment}
+            onEditPost={onEditPost}
+            onDeletePost={onDeletePost}
+            onEditComment={onEditComment}
+            onDeleteComment={onDeleteComment}
+            onViewEditHistory={onViewEditHistory}
             onRequireAuth={onRequireAuth}
             onViewProfile={onViewProfile}
             onViewImage={onViewImage}

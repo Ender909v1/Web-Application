@@ -9,6 +9,7 @@ import CreatePostModal from "./components/CreatePostModal";
 import AdminModal from "./components/AdminModal";
 import FeedbackModal from "./components/FeedbackModal";
 import UserProfileModal from "./components/UserProfileModal";
+import EditHistoryModal from "./components/EditHistoryModal";
 import LeftSidebar from "./components/LeftSidebar";
 import MobileBottomNav from "./components/MobileBottomNav";
 import FriendsSidebar from "./components/FriendsSidebar";
@@ -82,6 +83,8 @@ function makeFallbackPosts() {
     ...post,
     dbId: post.id,
     createdAt: null,
+    editedAt: null,
+    editHistory: [],
     liked: false,
     imageUrl: null,
     media: null,
@@ -188,6 +191,7 @@ function App() {
 
   const [openModal, setOpenModal] = useState(null); // "auth" | "account" | "create" | "admin" | "feedback" | null
   const [viewingProfile, setViewingProfile] = useState(null);
+  const [viewingEditHistory, setViewingEditHistory] = useState(null);
   const [viewingImage, setViewingImage] = useState(null);
   const [activeChatUser, setActiveChatUser] = useState(null);
   const activeChatUserRef = useRef(null);
@@ -890,6 +894,8 @@ function App() {
           avatarColor: row.author_avatar_color || null,
           authorAvatarUrl: row.author_avatar_url || null,
           createdAt: row.created_at || null,
+          editedAt: row.edited_at || null,
+          editHistory: Array.isArray(row.edit_history) ? row.edit_history : [],
           time: formatNowTime(row.created_at),
           content: row.content,
           imageUrl: row.image_url || null,
@@ -909,6 +915,9 @@ function App() {
               author: c.author,
               avatarColor: c.author_avatar_color || null,
               avatarUrl: c.author_avatar_url || null,
+              createdAt: c.created_at || null,
+              editedAt: c.edited_at || null,
+              editHistory: Array.isArray(c.edit_history) ? c.edit_history : [],
               time: formatNowTime(c.created_at),
               text: c.text,
             })),
@@ -1427,6 +1436,8 @@ function App() {
         avatarColor: inserted.author_avatar_color || currentUser.avatarColor,
         authorAvatarUrl: inserted.author_avatar_url || currentUser.avatarUrl,
         createdAt: inserted.created_at || new Date().toISOString(),
+        editedAt: null,
+        editHistory: [],
         time: formatNowTime(inserted.created_at),
         content: inserted.content,
         imageUrl: inserted.image_url || firstImage,
@@ -1531,6 +1542,9 @@ function App() {
       author,
       avatarColor,
       avatarUrl,
+      createdAt: new Date().toISOString(),
+      editedAt: null,
+      editHistory: [],
       time: formatNowTime(),
       text: trimmed,
     };
@@ -1620,14 +1634,31 @@ function App() {
 
   async function handleEditOwnPost(postId, { content, topic }) {
     if (!supabase || !currentUser) return;
-    const { error: err } = await supabase
+    const { data, error: err } = await supabase
       .from("posts")
       .update({ content, topic })
       .eq("id", postId)
-      .eq("user_id", currentUser.id);
-    if (!err) {
+      .eq("user_id", currentUser.id)
+      .select("content, topic, edited_at, edit_history")
+      .single();
+    if (err) {
+      throw new Error("Không thể lưu chỉnh sửa bài viết.");
+    }
+    if (data) {
       setDbPosts((prev) =>
-        prev.map((p) => (p.id === postId ? { ...p, content, topic } : p))
+        prev.map((p) =>
+          p.id === postId
+            ? {
+                ...p,
+                content: data.content,
+                topic: data.topic || topic,
+                editedAt: data.edited_at || p.editedAt,
+                editHistory: Array.isArray(data.edit_history)
+                  ? data.edit_history
+                  : p.editHistory,
+              }
+            : p
+        )
       );
     }
   }
@@ -1641,6 +1672,122 @@ function App() {
       .eq("user_id", currentUser.id);
     if (!err) {
       setDbPosts((prev) => prev.filter((p) => p.id !== postId));
+    }
+  }
+
+  async function handleDeletePost(postId) {
+    if (!currentUser) return;
+    if (String(postId).startsWith("api-")) {
+      if (currentUser.isAdmin) {
+        setApiPosts((prev) => prev.filter((p) => p.id !== postId));
+      }
+      return;
+    }
+    if (!supabase) return;
+    let query = supabase.from("posts").delete().eq("id", postId);
+    if (!currentUser.isAdmin) {
+      query = query.eq("user_id", currentUser.id);
+    }
+    const { error: err } = await query;
+    if (!err) {
+      setDbPosts((prev) => prev.filter((p) => p.id !== postId));
+    }
+  }
+
+  async function handleEditComment(postId, commentId, nextText) {
+    if (!currentUser) return;
+    const trimmed = nextText.trim();
+    if (!trimmed) return;
+
+    if (String(postId).startsWith("api-")) {
+      const nowIso = new Date().toISOString();
+      setApiPosts((prev) =>
+        prev.map((p) =>
+          p.id === postId
+            ? {
+                ...p,
+                comments: p.comments.map((c) => {
+                  if (c.id !== commentId) return c;
+                  const history = [
+                    ...(Array.isArray(c.editHistory) ? c.editHistory : []),
+                    { text: c.text, at: c.editedAt || c.createdAt || nowIso },
+                  ];
+                  return { ...c, text: trimmed, editedAt: nowIso, editHistory: history };
+                }),
+              }
+            : p
+        )
+      );
+      return;
+    }
+
+    if (!supabase) return;
+    const { data, error: err } = await supabase
+      .from("comments")
+      .update({ text: trimmed })
+      .eq("id", commentId)
+      .eq("user_id", currentUser.id)
+      .select("text, edited_at, edit_history")
+      .single();
+
+    if (err) {
+      throw new Error("Không thể chỉnh sửa bình luận.");
+    }
+    if (data) {
+      setDbPosts((prev) =>
+        prev.map((p) =>
+          p.id === postId
+            ? {
+                ...p,
+                comments: p.comments.map((c) =>
+                  c.id === commentId
+                    ? {
+                        ...c,
+                        text: data.text,
+                        editedAt: data.edited_at || c.editedAt,
+                        editHistory: Array.isArray(data.edit_history)
+                          ? data.edit_history
+                          : c.editHistory,
+                      }
+                    : c
+                ),
+              }
+            : p
+        )
+      );
+    }
+  }
+
+  async function handleDeleteComment(postId, commentId) {
+    if (!currentUser) return;
+    const keepComment = (c) =>
+      c.id !== commentId && String(c.parentId) !== String(commentId);
+
+    if (String(postId).startsWith("api-")) {
+      setApiPosts((prev) =>
+        prev.map((p) =>
+          p.id === postId
+            ? { ...p, comments: p.comments.filter(keepComment) }
+            : p
+        )
+      );
+      return;
+    }
+
+    if (!supabase) return;
+    let query = supabase.from("comments").delete().eq("id", commentId);
+    if (!currentUser.isAdmin) {
+      query = query.eq("user_id", currentUser.id);
+    }
+    const { error: err } = await query;
+    if (!err) {
+      setDbPosts((prev) =>
+        prev.map((p) =>
+          p.id === postId
+            ? { ...p, comments: p.comments.filter(keepComment) }
+            : p
+        )
+      );
     }
   }
 
@@ -1901,6 +2048,11 @@ function App() {
           autoOpenComments={Boolean(highlightTarget?.openComments)}
           onLike={handleLike}
           onAddComment={handleAddComment}
+          onEditPost={handleEditOwnPost}
+          onDeletePost={handleDeletePost}
+          onEditComment={handleEditComment}
+          onDeleteComment={handleDeleteComment}
+          onViewEditHistory={(item) => setViewingEditHistory(item)}
           onRequireAuth={() => requireAuth("Đăng nhập hoặc đăng ký để bình luận.")}
           onViewProfile={(target) => setViewingProfile(target)}
           onViewImage={(url) => setViewingImage(url)}
@@ -1921,6 +2073,11 @@ function App() {
         autoOpenComments={Boolean(highlightTarget?.openComments)}
         onLike={handleLike}
         onAddComment={handleAddComment}
+        onEditPost={handleEditOwnPost}
+        onDeletePost={handleDeletePost}
+        onEditComment={handleEditComment}
+        onDeleteComment={handleDeleteComment}
+        onViewEditHistory={(item) => setViewingEditHistory(item)}
         onRequireAuth={() => requireAuth("Đăng nhập hoặc đăng ký để bình luận.")}
         onViewProfile={(target) => setViewingProfile(target)}
         onViewImage={(url) => setViewingImage(url)}
@@ -1940,6 +2097,11 @@ function App() {
         autoOpenComments={Boolean(highlightTarget?.openComments)}
         onLike={handleLike}
         onAddComment={handleAddComment}
+        onEditPost={handleEditOwnPost}
+        onDeletePost={handleDeletePost}
+        onEditComment={handleEditComment}
+        onDeleteComment={handleDeleteComment}
+        onViewEditHistory={(item) => setViewingEditHistory(item)}
         onRequireAuth={() => requireAuth("Đăng nhập hoặc đăng ký để bình luận.")}
         onViewProfile={(target) => setViewingProfile(target)}
         onViewImage={(url) => setViewingImage(url)}
@@ -2012,6 +2174,11 @@ function App() {
                   onShowAllHomePosts={() => setShowAllHomePosts(true)}
                   onLike={handleLike}
                   onAddComment={handleAddComment}
+                  onEditPost={handleEditOwnPost}
+                  onDeletePost={handleDeletePost}
+                  onEditComment={handleEditComment}
+                  onDeleteComment={handleDeleteComment}
+                  onViewEditHistory={(item) => setViewingEditHistory(item)}
                   onRequireAuth={() => requireAuth("Đăng nhập hoặc đăng ký để bình luận.")}
                   onViewProfile={(target) => setViewingProfile(target)}
                   onViewImage={(url) => setViewingImage(url)}
@@ -2282,8 +2449,16 @@ function App() {
           onRemoveFriendship={handleRemoveFriendship}
           onStartChat={handleOpenChat}
           onRequireAuth={(msg) => requireAuth(msg)}
+          onViewEditHistory={(item) => setViewingEditHistory(item)}
           onViewImage={(url) => setViewingImage(url)}
           onClose={() => setViewingProfile(null)}
+        />
+      )}
+
+      {viewingEditHistory && (
+        <EditHistoryModal
+          item={viewingEditHistory}
+          onClose={() => setViewingEditHistory(null)}
         />
       )}
 

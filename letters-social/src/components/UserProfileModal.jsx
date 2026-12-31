@@ -22,6 +22,7 @@ function UserProfileModal({
   onRemoveFriendship,
   onStartChat,
   onRequireAuth,
+  onViewEditHistory,
   onViewImage,
   onClose,
 }) {
@@ -260,7 +261,30 @@ function UserProfileModal({
                     <div className="profile-wall-post-head">
                       <span className="topic-badge">{post.topic || "Chia sẻ"}</span>
                       <small className="profile-wall-post-meta">
-                        {post.time} · {post.likes} thích · {post.comments.length} bình luận
+                        {post.time}
+                        {(post.editedAt || (post.editHistory && post.editHistory.length > 0)) && (
+                          <>
+                            {" · "}
+                            <button
+                              type="button"
+                              className="edited-history-btn"
+                              onClick={() =>
+                                onViewEditHistory?.({
+                                  kind: "post",
+                                  author: post.author,
+                                  currentContent: post.content || "",
+                                  currentTopic: post.topic || null,
+                                  currentAt: post.editedAt || post.createdAt || post.time,
+                                  history: Array.isArray(post.editHistory) ? post.editHistory : [],
+                                })
+                              }
+                            >
+                              Đã chỉnh sửa
+                            </button>
+                          </>
+                        )}
+                        {" · "}
+                        {post.likes} thích · {post.comments.length} bình luận
                       </small>
                     </div>
                     {post.content && (

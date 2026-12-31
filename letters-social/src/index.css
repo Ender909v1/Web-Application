@@ -5613,3 +5613,443 @@ html[data-theme="dark"] .friend-row-btn--unread {
 html[data-theme="dark"] .friend-row-btn--unread .friend-row-meta small {
   color: #f4f4f5;
 }
+
+/* Post 3-dot top-right menu, inline edit/delete for posts & comments, and Edit History modal */
+.post-author-avatar-btn,
+.post-author-name-btn {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.post-author-avatar-btn {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.post-author-name-btn {
+  color: inherit;
+}
+
+.post-author-name-btn:hover strong {
+  color: #2563eb;
+  text-decoration: underline;
+}
+
+.post-author-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.post-time-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.post-time-dot {
+  color: #94a3b8;
+  font-size: 0.78rem;
+}
+
+.edited-history-btn {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: #2563eb;
+  font-family: inherit;
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.edited-history-btn:hover {
+  text-decoration: underline;
+}
+
+.post-meta-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.post-menu-wrap {
+  position: relative;
+}
+
+.post-more-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 0;
+  background: transparent;
+  color: #64748b;
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.post-more-btn:hover,
+.post-more-btn--open {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.post-action-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 60;
+  min-width: 152px;
+  padding: 5px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.18);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.post-action-menu-item {
+  width: 100%;
+  padding: 8px 11px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #1e293b;
+  text-align: left;
+  font-family: inherit;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.post-action-menu-item:hover {
+  background: #f1f5f9;
+}
+
+.post-action-menu-item--danger {
+  color: #dc2626;
+}
+
+.post-action-menu-item--danger:hover {
+  background: #fef2f2;
+}
+
+.post-delete-confirm {
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.post-delete-confirm span {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #dc2626;
+}
+
+.post-delete-confirm-btns {
+  display: flex;
+  gap: 6px;
+}
+
+.post-confirm-del-btn,
+.post-confirm-cancel-btn {
+  flex: 1;
+  padding: 5px 8px;
+  border-radius: 7px;
+  border: 0;
+  font-family: inherit;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.post-confirm-del-btn {
+  background: #dc2626;
+  color: #ffffff;
+}
+
+.post-confirm-del-btn:hover:not(:disabled) {
+  background: #b91c1c;
+}
+
+.post-confirm-cancel-btn {
+  background: #e2e8f0;
+  color: #334155;
+}
+
+.post-edit-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 12px;
+  border-radius: 12px;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+}
+
+.post-edit-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.post-edit-topic {
+  max-width: 180px;
+}
+
+.post-edit-textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+  font-family: inherit;
+  font-size: 0.92rem;
+  line-height: 1.5;
+  resize: vertical;
+  outline: none;
+}
+
+.post-edit-textarea:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+}
+
+.post-edit-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.comment-footer-actions {
+  flex-wrap: wrap;
+}
+
+.comment-reply-btn--danger {
+  color: #dc2626;
+}
+
+.comment-reply-btn--danger:hover {
+  color: #b91c1c;
+}
+
+.comment-history-btn {
+  color: #2563eb;
+}
+
+.comment-delete-confirm {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.76rem;
+  color: #64748b;
+}
+
+.comment-edit-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.comment-edit-input {
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid #93c5fd;
+  background: #ffffff;
+  color: #0f172a;
+  font-family: inherit;
+  font-size: 0.86rem;
+  outline: none;
+}
+
+.comment-edit-input:focus {
+  border-color: #2563eb;
+}
+
+.comment-edit-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+/* Edit History Modal */
+.edit-history-modal {
+  max-width: 540px;
+}
+
+.edit-history-sub {
+  margin: 4px 0 0;
+  font-size: 0.8rem;
+  color: #64748b;
+}
+
+.edit-history-list {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.edit-history-item {
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+}
+
+.edit-history-item--current {
+  border-color: #93c5fd;
+  background: #eff6ff;
+}
+
+.edit-history-item-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+
+.edit-history-badge {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  color: #334155;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.edit-history-badge--current {
+  background: #2563eb;
+  color: #ffffff;
+}
+
+.edit-history-time {
+  margin-left: auto;
+  font-size: 0.74rem;
+  color: #64748b;
+}
+
+.edit-history-body {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: #0f172a;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+html[data-theme="dark"] .post-author-name-btn:hover strong,
+html[data-theme="dark"] .edited-history-btn,
+html[data-theme="dark"] .comment-history-btn {
+  color: #60a5fa;
+}
+
+html[data-theme="dark"] .post-more-btn {
+  color: #a1a1aa;
+}
+
+html[data-theme="dark"] .post-more-btn:hover,
+html[data-theme="dark"] .post-more-btn--open {
+  background: #27272c;
+  color: #f4f4f5;
+}
+
+html[data-theme="dark"] .post-action-menu {
+  background: #141417;
+  border-color: #2e2e35;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.52);
+}
+
+html[data-theme="dark"] .post-action-menu-item {
+  color: #e4e4e7;
+}
+
+html[data-theme="dark"] .post-action-menu-item:hover {
+  background: #27272c;
+}
+
+html[data-theme="dark"] .post-action-menu-item--danger,
+html[data-theme="dark"] .comment-reply-btn--danger {
+  color: #fca5a5;
+}
+
+html[data-theme="dark"] .post-action-menu-item--danger:hover {
+  background: rgba(239, 68, 68, 0.16);
+}
+
+html[data-theme="dark"] .post-delete-confirm span {
+  color: #fca5a5;
+}
+
+html[data-theme="dark"] .post-confirm-cancel-btn {
+  background: #27272c;
+  color: #e4e4e7;
+}
+
+html[data-theme="dark"] .post-edit-form {
+  background: #18181c;
+  border-color: #2e2e35;
+}
+
+html[data-theme="dark"] .post-edit-textarea,
+html[data-theme="dark"] .comment-edit-input {
+  background: #141417;
+  border-color: #2e2e35;
+  color: #f4f4f5;
+}
+
+html[data-theme="dark"] .post-edit-textarea:focus,
+html[data-theme="dark"] .comment-edit-input:focus {
+  border-color: #3b82f6;
+}
+
+html[data-theme="dark"] .edit-history-sub,
+html[data-theme="dark"] .edit-history-time {
+  color: #a1a1aa;
+}
+
+html[data-theme="dark"] .edit-history-item {
+  background: #1e1e22;
+  border-color: #2e2e35;
+}
+
+html[data-theme="dark"] .edit-history-item--current {
+  background: rgba(37, 99, 235, 0.16);
+  border-color: rgba(59, 130, 246, 0.48);
+}
+
+html[data-theme="dark"] .edit-history-badge {
+  background: #27272c;
+  color: #d4d4d8;
+}
+
+html[data-theme="dark"] .edit-history-badge--current {
+  background: #2563eb;
+  color: #ffffff;
+}
+
+html[data-theme="dark"] .edit-history-body {
+  color: #f4f4f5;
+}

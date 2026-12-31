@@ -8,7 +8,7 @@
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "test": "node --test tests/feedback.test.mjs tests/linkify.test.mjs tests/router.test.mjs tests/messages.test.mjs"
+    "test": "node --test tests/feedback.test.mjs tests/linkify.test.mjs tests/router.test.mjs tests/messages.test.mjs tests/editHistory.test.mjs"
   },
   "dependencies": {
     "@mapbox/mapbox-gl-geocoder": "^5.1.3",
