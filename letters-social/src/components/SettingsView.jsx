@@ -9,6 +9,30 @@ function SettingsView({ currentUser, settings, onChangeSettings, onOpenAuth }) {
     setSavedMsg("Đã lưu cài đặt.");
   }
 
+  if (!currentUser) {
+    return (
+      <section className="panel-view">
+        <div className="spa-page-card">
+          <div className="panel-head">
+            <h2>Cài đặt</h2>
+            <p className="panel-sub">
+              Chưa đăng nhập. Đăng nhập hoặc đăng ký tài khoản để tùy chỉnh cài đặt.
+            </p>
+          </div>
+          <div className="spa-inline-actions">
+            <button
+              type="button"
+              className="toolbar-btn toolbar-btn--primary"
+              onClick={onOpenAuth}
+            >
+              Đăng nhập / Đăng ký tài khoản
+            </button>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section className="panel-view">
       <div className="panel-head">
