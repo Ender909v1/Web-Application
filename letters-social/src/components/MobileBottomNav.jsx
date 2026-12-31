@@ -32,18 +32,6 @@ function BottomIcon({ id, active }) {
           <path d="M13.73 21a2 2 0 0 1-3.46 0" />
         </svg>
       );
-    case "people":
-      return active ? (
-        <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true">
-          <circle cx="12" cy="8" r="4" />
-          <path d="M4.5 20.5c0-3.8 3.4-6.5 7.5-6.5s7.5 2.7 7.5 6.5a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1Z" />
-        </svg>
-      ) : (
-        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <circle cx="12" cy="8" r="4" />
-          <path d="M4.5 20.5c0-3.8 3.4-6.5 7.5-6.5s7.5 2.7 7.5 6.5" />
-        </svg>
-      );
     case "more":
     default:
       return (
@@ -59,11 +47,10 @@ function BottomIcon({ id, active }) {
 const PRIMARY_ITEMS = [
   { id: "home", label: "Home" },
   { id: "search", label: "Search" },
-  { id: "notifications", label: "Alerts" },
-  { id: "people", label: "People" },
+  { id: "notifications", label: "Notification" },
 ];
 
-const SECONDARY_TABS = new Set(["liked", "followed", "settings"]);
+const SECONDARY_TABS = new Set(["people", "liked", "followed", "settings"]);
 
 function MobileBottomNav({
   activeTab,
@@ -74,17 +61,23 @@ function MobileBottomNav({
   onToggleDrawer,
 }) {
   const isMoreActive = drawerOpen || SECONDARY_TABS.has(activeTab);
+  const moreBadge =
+    pendingRequestsCount > 0
+      ? pendingRequestsCount > 99
+        ? "99+"
+        : pendingRequestsCount
+      : null;
 
   return (
     <nav className="mobile-bottom-nav" aria-label="Thanh điều hướng di động">
       {PRIMARY_ITEMS.map((item) => {
         const isActive = !drawerOpen && activeTab === item.id;
-        let badge = null;
-        if (item.id === "notifications" && unreadNotificationsCount > 0) {
-          badge = unreadNotificationsCount > 99 ? "99+" : unreadNotificationsCount;
-        } else if (item.id === "people" && pendingRequestsCount > 0) {
-          badge = pendingRequestsCount > 99 ? "99+" : pendingRequestsCount;
-        }
+        const badge =
+          item.id === "notifications" && unreadNotificationsCount > 0
+            ? unreadNotificationsCount > 99
+              ? "99+"
+              : unreadNotificationsCount
+            : null;
 
         return (
           <button
@@ -112,6 +105,7 @@ function MobileBottomNav({
       >
         <span className="mobile-bottom-icon">
           <BottomIcon id="more" active={isMoreActive} />
+          {moreBadge !== null && <span className="mobile-bottom-badge">{moreBadge}</span>}
         </span>
         <span className="mobile-bottom-label">More</span>
       </button>
