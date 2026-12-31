@@ -30,25 +30,9 @@ export default function ProfilePage({
         <div className="spa-page-card">
           <div className="panel-head">
             <h2>Hồ sơ cá nhân</h2>
-            <p className="panel-sub">Letters Social Mini 5.0 · Ứng dụng Web</p>
-          </div>
-          <div className="spa-info-grid">
-            <div className="spa-info-item">
-              <span>Trạng thái</span>
-              <strong>Chưa đăng nhập (Khách)</strong>
-            </div>
-            <div className="spa-info-item">
-              <span>Ngành</span>
-              <strong>Lập trình Web · CD25CT5</strong>
-            </div>
-            <div className="spa-info-item">
-              <span>Môn học</span>
-              <strong>Ứng dụng web - CD25CT.N3</strong>
-            </div>
-            <div className="spa-info-item">
-              <span>Phiên bản</span>
-              <strong>Letters Social Mini 5.0 (SPA)</strong>
-            </div>
+            <p className="panel-sub">
+              Chưa đăng nhập. Đăng nhập hoặc đăng ký tài khoản để quản lý hồ sơ và bài viết của bạn.
+            </p>
           </div>
           <div className="spa-inline-actions">
             <button
