@@ -10,6 +10,7 @@ import {
   isDefaultTextStyle,
 } from "../utils/postFormat";
 import EmotePicker from "../components/EmotePicker";
+import MapErrorBoundary from "../components/MapErrorBoundary";
 
 const MapView = lazy(() => import("../components/MapView"));
 
@@ -425,12 +426,14 @@ export default function CreatePostPage({
 
             {showMap && (
               <div className="modal-map-box">
-                <Suspense fallback={<p className="map-coords-text">Đang tải bản đồ...</p>}>
-                  <MapView
-                    initialLocation={selectedLocation}
-                    onLocationChange={onLocationChange}
-                  />
-                </Suspense>
+                <MapErrorBoundary>
+                  <Suspense fallback={<p className="map-coords-text">Đang tải bản đồ...</p>}>
+                    <MapView
+                      initialLocation={selectedLocation}
+                      onLocationChange={onLocationChange}
+                    />
+                  </Suspense>
+                </MapErrorBoundary>
               </div>
             )}
 

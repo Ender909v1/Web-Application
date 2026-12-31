@@ -9,6 +9,7 @@ import {
   isDefaultTextStyle,
 } from "../utils/postFormat";
 import EmotePicker from "./EmotePicker";
+import MapErrorBoundary from "./MapErrorBoundary";
 
 const MapView = lazy(() => import("./MapView"));
 
@@ -368,9 +369,11 @@ function CreatePostModal({ currentUser, onCreatePost, onClose }) {
 
           {showMap && (
             <div className="modal-map-box">
-              <Suspense fallback={<p className="api-status">Đang tải bản đồ...</p>}>
-                <MapView onLocationChange={setLocation} />
-              </Suspense>
+              <MapErrorBoundary>
+                <Suspense fallback={<p className="api-status">Đang tải bản đồ...</p>}>
+                  <MapView onLocationChange={setLocation} />
+                </Suspense>
+              </MapErrorBoundary>
               <p className="map-coords-text">
                 {location
                   ? `✓ Đã chọn: ${location.name || `${location.lat.toFixed(5)}, ${location.lng.toFixed(5)}`}`

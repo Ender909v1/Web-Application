@@ -1,5 +1,6 @@
 import { lazy, Suspense } from "react";
 import { Link } from "react-router-dom";
+import MapErrorBoundary from "../components/MapErrorBoundary";
 
 const MapView = lazy(() => import("../components/MapView"));
 
@@ -28,12 +29,14 @@ export default function MapPage({
           )}
         </div>
 
-        <Suspense fallback={<p className="api-status">Đang tải bản đồ...</p>}>
-          <MapView
-            initialLocation={selectedLocation}
-            onLocationChange={onChooseLocation}
-          />
-        </Suspense>
+        <MapErrorBoundary>
+          <Suspense fallback={<p className="api-status">Đang tải bản đồ...</p>}>
+            <MapView
+              initialLocation={selectedLocation}
+              onLocationChange={onChooseLocation}
+            />
+          </Suspense>
+        </MapErrorBoundary>
 
         <div className="map-coords-row">
           {selectedLocation ? (
